@@ -22,6 +22,17 @@ import { Toaster } from "react-hot-toast";
 import api from "../src/Context/api/api.config";
 import { useAddonConfig } from "./extras/extras.api";
 import { canOrderExtras } from "./extras/extrasEligibility";
+import { eventDisplayStatus } from "./extras/eventDisplayStatus";
+
+const BADGE_TONES = {
+  live: "app-success-soft app-success-border app-success",
+  draft: "border-white/10 bg-white/5 text-gray-300",
+  sold_out: "border-[#FF7A00]/25 bg-[#FF7A00]/10 text-[#FF9A3D]",
+  ended: "border-white/10 bg-white/5 text-gray-400",
+  cancelled: "border-red-500/25 bg-red-500/10 text-red-400",
+  archived: "border-white/10 bg-white/5 text-gray-500",
+  deleted: "border-red-500/25 bg-red-500/10 text-red-400",
+};
 export const Cards = ({
   header,
   num,
@@ -340,15 +351,21 @@ export const EventTable = ({ search = "", filter = "" }) => {
                     {item?.dates?.start?.localDate || "N/A"}
                   </td>
                   <td className="px-6 py-4 text-center">
-                    <div className="w-full h-8 flex justify-center items-center app-success-soft app-success-border rounded-md border">
-                      <h1 className="app-success font-black text-[10px] uppercase tracking-widest">
-                        {item?.status === "published"
-                          ? "Active"
-                          : item?.status === "draft"
-                          ? "Draft"
-                          : "Sold Out"}
-                      </h1>
-                    </div>
+                    {(() => {
+                      const badge = eventDisplayStatus(item);
+                      return (
+                        <div
+                          className={`w-full h-8 flex justify-center items-center rounded-md border ${
+                            BADGE_TONES[badge.key] ||
+                            "app-success-soft app-success-border"
+                          }`}
+                        >
+                          <h1 className="font-black text-[10px] uppercase tracking-widest">
+                            {badge.label}
+                          </h1>
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="px-6 py-4 text-center font-black text-white">
                     {item?.ticketCount || 0}

@@ -49,7 +49,12 @@ export const get_dashboard_stats = catchAsync(async (req, res, next) => {
   const adminEventIds = await EventService.find({
     adminId: adminScopeId,
   }).distinct("_id");
-  const totalEvents = adminEventIds.length;
+  // Past sales on deleted events still count in bookings/revenue below, so
+  // adminEventIds keeps them; only the event count hides deleted events.
+  const totalEvents = await EventService.countDocuments({
+    adminId: adminScopeId,
+    deletedAt: null,
+  });
 
   const adminTicketIds = await TicketModel.find({
     eventId: { $in: adminEventIds },
@@ -122,7 +127,12 @@ export const getEvents = catchAsync(async (req, res, next) => {
   const userId = new mongoose.Types.ObjectId(req.user.id);
   const adminScopeId = await resolveAdminScopeId(userId);
 
-  const events = await EventService.find({ adminId: adminScopeId });
+  // Soft-deleted events (removed by a super admin) are not the organizer's to
+  // see or manage any more.
+  const events = await EventService.find({
+    adminId: adminScopeId,
+    deletedAt: null,
+  });
   res.status(200).json({ success: true, events: events });
 });
 

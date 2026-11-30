@@ -5,6 +5,7 @@ import {
   Outlet,
 } from "react-router-dom";
 import Home from "../admin/Home";
+import AdminErrorPage from "../admin/AdminErrorPage";
 import Main from "../user/Main";
 import UserHome from "../user/UserHome";
 
@@ -65,8 +66,16 @@ const Root = () => {
 const API_URL = import.meta.env.VITE_API_URL;
 
 export const editEventLoader = async ({ params }) => {
-  const res = await api.get(`/api/events/${params.eventId}`);
-  return res.data;
+  try {
+    const res = await api.get(`/api/events/${params.eventId}`);
+    return res.data;
+  } catch (error) {
+    // A missing or deleted event is a 404 the error page can recognise.
+    if (error?.response?.status === 404) {
+      throw new Response("Not found", { status: 404 });
+    }
+    throw error;
+  }
 };
 
 export const router = createBrowserRouter([
@@ -150,6 +159,11 @@ export const router = createBrowserRouter([
         path: "admin",
         element: <Home />,
         children: [
+          {
+            // Pathless layout route: its error page renders inside the admin
+            // layout (sidebar stays) for any child route that throws.
+            errorElement: <AdminErrorPage />,
+            children: [
           { index: true, element: <Navigate to="home" replace /> },
           {
             path: "home",
@@ -189,6 +203,7 @@ export const router = createBrowserRouter([
               </PageWrapper>
             ),
             loader: editEventLoader,
+            errorElement: <AdminErrorPage />,
           },
           {
             path: "events/:eventId/extras",
@@ -323,6 +338,8 @@ export const router = createBrowserRouter([
                 <AdminSetting />
               </PageWrapper>
             ),
+          },
+            ],
           },
         ],
       },
