@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test admin/extras/",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

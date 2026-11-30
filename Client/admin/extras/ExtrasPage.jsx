@@ -31,8 +31,12 @@ export default function ExtrasPage() {
   const event = useQuery({
     queryKey: ["extrasEvent", eventId],
     queryFn: async () => (await api.get(`/api/events/${eventId}`)).data.event,
+    retry: false,
   });
-  const eventClosed = event.isSuccess && !canOrderExtras(event.data);
+  // A missing or soft-deleted event answers 404, which must not fall through
+  // to the order form.
+  const eventClosed = event.isError || (event.isSuccess && !canOrderExtras(event.data));
+  const eventLoading = event.isLoading;
 
   const create = useMutation({
     mutationFn: (items) => createAddonOrder(eventId, items),
@@ -64,13 +68,15 @@ export default function ExtrasPage() {
         </p>
       </div>
 
-      {config.isLoading ? (
+      {config.isLoading || eventLoading ? (
         <div className="h-40 animate-pulse rounded-2xl bg-[#1C1F22]" />
       ) : config.isError ? (
         <p className="rounded-2xl bg-red-500/10 p-4 text-sm text-red-300">{apiMessage(config.error)}</p>
       ) : eventClosed ? (
         <p className="rounded-2xl border border-white/[0.06] bg-[#1C1F22] p-5 text-sm text-gray-400">
-          This event has ended or is no longer active, so extras can't be ordered for it.
+          {event.isError
+            ? "We couldn't find this event, so extras can't be ordered for it."
+            : "This event has ended or is no longer active, so extras can't be ordered for it."}
         </p>
       ) : available.length === 0 ? (
         <p className="rounded-2xl border border-white/[0.06] bg-[#1C1F22] p-5 text-sm text-gray-400">
