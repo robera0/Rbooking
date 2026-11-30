@@ -57,6 +57,23 @@ test("unknown status with no other signal is not mislabelled Sold Out", () => {
   assert.equal(key({}, NOW), "live");
 });
 
+test("postponed wins over ended and sold out, but not over cancelled", () => {
+  const postponed = { status: "published", dates: { status: { code: "postponed" }, start: { dateTime: iso(-HOUR) } } };
+  assert.equal(key(postponed), "postponed");
+  assert.equal(key({ ...postponed, sales: { soldOut: true } }), "postponed");
+  assert.equal(key({ ...postponed, status: "cancelled" }), "cancelled");
+});
+
+test("a date-TBD postponed event is never ended", () => {
+  const event = { status: "published", dates: { dateTbd: true, start: { dateTime: iso(-HOUR) } } };
+  assert.equal(isEventEnded(event, NOW), false);
+});
+
+test("sold out from the sales figures", () => {
+  assert.equal(key({ ...live, sales: { soldOut: true } }), "sold_out");
+  assert.equal(key({ ...live, sales: { soldOut: false } }), "live");
+});
+
 test("no event", () => {
   assert.equal(eventDisplayStatus(null, NOW).key, "live");
 });

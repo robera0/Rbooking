@@ -16,6 +16,9 @@ import {
 } from "lucide-react";
 import moment from "moment";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
+import PostponedBanner from "./components/PostponedBanner";
+import { isDateTbd } from "@/lib/postponed";
+import { useQrWithLogo } from "@/lib/useQrWithLogo";
 
 /* ─── design tokens ─── */
 const SURFACE = "bg-[#111214]";
@@ -76,6 +79,8 @@ const ViewTicket = () => {
   const event = ticketsinfo?.ticket?.ticketId?.eventId;
   const tkt = ticketsinfo?.ticket?.ticketId;
   const orderNo = ticketsinfo?.ticket?.orderNo;
+  // The ticket QR with the Paysso logo in the middle (shown and downloaded).
+  const qrSrc = useQrWithLogo(ticketsinfo?.ticket?.qrCode);
   const tierKey = (tkt?.type || "default").toLowerCase().trim();
   const tier = TIER[tierKey] ?? TIER.default;
 
@@ -83,7 +88,7 @@ const ViewTicket = () => {
   const localTime = event?.dates?.start?.localTime;
 
   const downloadQRCode = () => {
-    const qrDataUrl = ticketsinfo?.ticket?.qrCode;
+    const qrDataUrl = qrSrc;
     if (!qrDataUrl) return;
     const link = document.createElement("a");
     link.href = qrDataUrl;
@@ -151,6 +156,11 @@ const ViewTicket = () => {
           </div>
         )}
 
+        {/* ── postponed notice ── */}
+        {!isLoading && !isError && event && (
+          <PostponedBanner event={event} holder className="mb-5" />
+        )}
+
         {/* ── ticket card ── */}
         {!isLoading && !isError && event && (
           <motion.div
@@ -173,7 +183,7 @@ const ViewTicket = () => {
               className={`rounded-2xl ${SURFACE} border ${BORDER} overflow-hidden flex flex-col md:flex-row`}
             >
               {/* Left Section (Banner + Details) */}
-              <div className="flex-1 min-w-0 flex flex-col">
+              <div className="flex-1 min-w-0 flex flex-col order-3 md:order-none">
                 {/* event banner */}
                 <div className="relative h-36 md:h-48 overflow-hidden">
                   <img
@@ -217,7 +227,9 @@ const ViewTicket = () => {
                     icon={Calendar}
                     label="Date"
                     value={
-                      localDate
+                      isDateTbd(event)
+                        ? "To be announced"
+                        : localDate
                         ? moment(localDate).format("dddd, MMMM D, YYYY")
                         : "TBA"
                     }
@@ -263,7 +275,7 @@ const ViewTicket = () => {
 
               {/* ── tear line ── */}
               <div
-                className="relative border-t md:border-t-0 md:border-l border-dashed"
+                className="relative border-t md:border-t-0 md:border-l border-dashed order-2 md:order-none"
                 style={{ borderColor: "#1f2023" }}
               >
                 {/* Top-Left Cutout (Top for desktop, Left for mobile) */}
@@ -277,13 +289,13 @@ const ViewTicket = () => {
               </div>
 
               {/* Right Section (QR + Footer) */}
-              <div className="flex flex-col md:w-72 bg-[#0f1011] shrink-0">
+              <div className="flex flex-col md:w-72 bg-[#0f1011] shrink-0 order-1 md:order-none">
                 {/* QR section */}
                 <div className="px-6 py-6 flex flex-col items-center justify-center flex-1 gap-4">
-                  <div className="p-4 md:p-6 rounded-2xl bg-white inline-block shadow-lg">
+                  <div className="p-3 md:p-6 rounded-2xl bg-white inline-block shadow-lg">
                     <img
-                      src={ticketsinfo?.ticket?.qrCode || "/qr-code.png"}
-                      className="w-32 h-32 md:w-40 md:h-40 object-contain"
+                      src={qrSrc || "/qr-code.png"}
+                      className="w-56 h-56 sm:w-64 sm:h-64 md:w-40 md:h-40 object-contain"
                       alt="Entry QR Code"
                       onError={(e) => { e.target.src = "/qr-code.png"; }}
                     />

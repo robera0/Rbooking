@@ -1,7 +1,7 @@
 import AdminProfileService from "../service/adminProfile.service.js";
 import catchAsync from "../errors/catchAsync.js";
-import UserService from "../service/user.service.js";
 import EventService from "../service/event.service.js";
+import UserService from "../service/user.service.js";
 import { UserModel } from "../models/user.model.js";
 import { ProfileModel } from "../models/profile.model.js";
 import { UserTicketModel } from "../models/userTicket.model.js";
@@ -9,6 +9,10 @@ import { TicketModel } from "../models/ticket.model.js";
 import { Event } from "../models/events.model.js";
 import { filterOwnedEventIds } from "../utils/adminOwnership.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
+import {
+  UserAdminError,
+  createUserByAdmin,
+} from "../service/userAdmin.service.js";
 import { recordAudit } from "../service/audit.service.js";
 
 const isSuperAdmin = (req) => req.user?.role === "super_admin";
@@ -85,6 +89,12 @@ export const suspendUsers = catchAsync(async (req, res, next) => {
   if (!userIds || !Array.isArray(userIds))
     return res.status(400).json({ success: false, message: "Invalid payload" });
 
+  if (userIds.some((id) => String(id) === String(req.user.id))) {
+    return res
+      .status(400)
+      .json({ success: false, message: "You cannot suspend your own account" });
+  }
+
   if (!isSuperAdmin(req)) {
     const scoped = await resolveAdminUserIds(req.user.id);
     const scopedSet = new Set(scoped.map(String));
@@ -137,41 +147,30 @@ export const addEvent = catchAsync(async (req, res, next) => {
   res.status(201).json({ success: true, event: newEvent });
 });
 
-export const addUser = catchAsync(async (req, res, next) => {
-  const payload = req.body;
-  const role = payload.role || "user";
-  if (
-    !isSuperAdmin(req) &&
-    !["user", "club_owner"].includes(role)
-  ) {
+export const addUser = catchAsync(async (req, res) => {
+  const role = req.body?.role || "user";
+  if (!isSuperAdmin(req) && !["user", "club_owner"].includes(role)) {
     return res.status(403).json({
       success: false,
       message: "Only a super admin can create that role",
     });
   }
-
-  const newUser = await UserService.create({
-    email: payload.email,
-    password: payload.password || "defaultPass123",
-    role,
-    status: "active",
-  });
-
-  const username = payload.username || `user_${Date.now()}`;
-  await ProfileModel.create({
-    userId: newUser._id,
-    username: username,
-    fullName: username,
-  });
-
-  await recordAudit({
-    req,
-    action: "user.create",
-    entityType: "user",
-    entityId: String(newUser._id),
-    message: `Created ${role} account ${newUser.email}`,
-  });
-  res.status(201).json({ success: true, user: newUser });
+  try {
+    const user = await createUserByAdmin(req.user.id, { ...req.body, role });
+    await recordAudit({
+      req,
+      action: "user.create",
+      entityType: "user",
+      entityId: String(user._id),
+      message: `Created ${role} account ${user.email}`,
+    });
+    res.status(201).json({ success: true, user });
+  } catch (error) {
+    if (error instanceof UserAdminError) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
+    throw error;
+  }
 });
 
 export const getUsers = catchAsync(async (req, res, next) => {

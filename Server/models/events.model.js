@@ -33,6 +33,15 @@ export const DatesSchema = new mongoose.Schema(
     status: {
       code: String, // onsale, cancelled, postponed,upcoming
     },
+    // Set while the event is postponed: where it was originally scheduled, and
+    // whether the new date is still to be announced. Tickets bought before the
+    // postponement stay valid; the gate scan never looks at the date.
+    postponedFrom: {
+      dateTime: Date,
+      localDate: String,
+      localTime: String,
+    },
+    dateTbd: Boolean,
     access: {
       startDateTime: Date,
     },
@@ -102,6 +111,21 @@ const BaseEventSchema = new mongoose.Schema(
       enum: ["generic", "concert", "festival"],
       default: "generic",
     },
+    // When off, the public page hides how many tickets are left.
+    showAvailability: { type: Boolean, default: true },
+    // Optional music: only a validated type + id are kept, never the pasted URL.
+    spotifyType: {
+      type: String,
+      enum: ["track", "album", "playlist"],
+      default: null,
+    },
+    spotifyId: {
+      type: String,
+      match: [/^[A-Za-z0-9]{22}$/, "Invalid Spotify id"],
+      default: null,
+    },
+    // Optional plain-text label shown on the cover's now-playing bar.
+    spotifyTitle: { type: String, default: null, maxlength: 120 },
     status: String,
     isFeatured: { type: Boolean, default: false },
     // Soft delete keeps orders/transactions pointing at a real event.

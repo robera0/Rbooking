@@ -25,12 +25,14 @@ import Venue from "../user/Venue";
 import EventMang from "../admin/EventMang";
 import AddEvent from "../admin/AddEvent";
 import EditEvent from "../admin/EditEvent";
+import EventSales from "../admin/EventSales";
 import TicketOrders from "../admin/TicketOrders";
 import Dashboard from "../admin/Dashboard";
 import User from "../admin/User";
 import InvitationQR from "../admin/InvitationQr";
 import LoginPage from "../admin/LoginPage";
 import Marketing from "../admin/Marketing";
+import Referrals from "../admin/Referrals";
 import Report from "../admin/Report";
 import Payment from "../admin/Payment";
 import AdminAccount from "../admin/AdminAccount";
@@ -137,6 +139,22 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: "forgot-password",
+        element: (
+          <PageWrapper>
+            <AccountPage mode="forgot" pa="Get back to the moments that matter." />
+          </PageWrapper>
+        ),
+      },
+      {
+        path: "reset-password",
+        element: (
+          <PageWrapper>
+            <AccountPage mode="forgot" pa="Choose a new password for your account." />
+          </PageWrapper>
+        ),
+      },
+      {
         path: "sign_up",
         element: (
           <PageWrapper>
@@ -210,6 +228,14 @@ export const router = createBrowserRouter([
             element: (
               <PageWrapper>
                 <ExtrasPage />
+              </PageWrapper>
+            ),
+          },
+          {
+            path: "events/:eventId/sales",
+            element: (
+              <PageWrapper>
+                <EventSales />
               </PageWrapper>
             ),
           },
@@ -288,6 +314,14 @@ export const router = createBrowserRouter([
             element: (
               <PageWrapper>
                 <LoginPage />
+              </PageWrapper>
+            ),
+          },
+          {
+            path: "referrals",
+            element: (
+              <PageWrapper>
+                <Referrals />
               </PageWrapper>
             ),
           },

@@ -11,14 +11,20 @@ import catchAsync from "../errors/catchAsync.js";
 import mongoose from "mongoose";
 import { Event } from "../models/events.model.js";
 import { resolveStatusUpdate } from "../utils/eventStatus.js";
+import { normalizeDatesUpdate } from "../utils/postponement.js";
+import { validateEventDates } from "../utils/eventDates.js";
+import AppError from "../errors/AppError.js";
 import { adminOwnsEvent } from "../utils/adminOwnership.js";
 import {
   syncEventTickets,
   TicketSyncError,
 } from "../service/ticketSync.service.js";
+import { parseShowAvailability } from "../utils/showAvailability.js";
 import { safeParse } from "../utils/safeParse.js";
+import { normalizeSpotify } from "../utils/spotify.js";
 import fs from "fs";
 import QRCode from "qrcode";
+import jwt from "jsonwebtoken";
 import { notificationModel } from "../models/notification.model.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
 import { imageUploader } from "../liberary/index.js";
@@ -50,6 +56,18 @@ const storage = multer.diskStorage({
 
 export const upload = multer({ storage });
 
+// Answers with the message when the dates are not acceptable, so the page can
+// show it next to the field.
+const datesProblem = (dates, options) => {
+  try {
+    validateEventDates(dates, options);
+    return null;
+  } catch (error) {
+    if (error instanceof AppError) return error.message;
+    throw error;
+  }
+};
+
 export const addEvent = catchAsync(async (req, res, next) => {
   let {
     type,
@@ -71,6 +89,10 @@ export const addEvent = catchAsync(async (req, res, next) => {
     familyFriendly,
     capacity,
     status,
+    showAvailability,
+    spotifyType,
+    spotifyId,
+    spotifyTitle,
   } = req.body;
   const userId = new mongoose.Types.ObjectId(req.user.id);
 
@@ -107,6 +129,11 @@ export const addEvent = catchAsync(async (req, res, next) => {
     return res
       .status(400)
       .json({ success: false, message: "Venue name  is required" });
+  }
+
+  const addProblem = datesProblem(dates, { requireEnd: status === "published" });
+  if (addProblem) {
+    return res.status(400).json({ success: false, message: addProblem });
   }
   priceRanges = (Array.isArray(priceRanges) ? priceRanges : []).map((p) =>
     p?.isFree ? { ...p, min: 0, max: 0 } : p,
@@ -159,7 +186,11 @@ export const addEvent = catchAsync(async (req, res, next) => {
     category,
     familyFriendly,
     invitation: { enabled: invitationEnabled },
+    showAvailability: parseShowAvailability(showAvailability),
+    // Invalid or missing music is stored as nulls, never a raw URL.
+    ...normalizeSpotify({ spotifyType, spotifyId, spotifyTitle }),
   };
+  if (events.showAvailability === undefined) delete events.showAvailability;
 
   let newEvent;
 
@@ -533,10 +564,32 @@ export const getEventById = catchAsync(async (req, res, next) => {
 });
 //update event
 
+// Removes the temporary files multer saved for a request we are refusing.
+const discardUploads = (files = []) =>
+  files.forEach((file) =>
+    fs.unlink(file.path, (error) => {
+      if (error) console.error("Failed to delete temp file:", file.path, error);
+    }),
+  );
+
 export const updateEvent = catchAsync(async (req, res, next) => {
   const { eventId } = req.params;
 
-  console.log(eventId);
+  // Only the organizer who owns the event may change it. Anyone else gets the
+  // same answer as for a missing event, so ids cannot be probed.
+  const ownedEvent = mongoose.isValidObjectId(eventId)
+    ? await Event.findById(eventId).select("adminId deletedAt status dates").lean()
+    : null;
+  const mayEdit =
+    ownedEvent &&
+    !ownedEvent.deletedAt &&
+    (req.user.role === "super_admin" ||
+      (await adminOwnsEvent(req.user.id, ownedEvent)));
+  if (!mayEdit) {
+    discardUploads(req.files);
+    return res.status(404).json({ success: false, message: "Event not found" });
+  }
+
   let {
     type,
     status,
@@ -565,6 +618,10 @@ export const updateEvent = catchAsync(async (req, res, next) => {
 
     // common
     familyFriendly,
+    showAvailability,
+    spotifyType,
+    spotifyId,
+    spotifyTitle,
   } = req.body;
 
   const normalizedType = type?.toLowerCase();
@@ -583,6 +640,19 @@ export const updateEvent = catchAsync(async (req, res, next) => {
   if (classifications) classifications = safeParse(classifications);
   if (sales) sales = safeParse(sales);
   if (existingPictures) existingPictures = safeParse(existingPictures);
+  // A draft going live needs an end; older published events may stay without
+  // one, but any end that is there has to be after the start. Checked before
+  // anything is uploaded so a refused save costs nothing.
+  const finalStatus = resolveStatusUpdate(ownedEvent.status, status) ?? ownedEvent.status;
+  const publishing = finalStatus === "published" && ownedEvent.status !== "published";
+  const datesToCheck =
+    dates !== undefined && dates !== "" ? normalizeDatesUpdate(ownedEvent.dates, dates) : ownedEvent.dates;
+  const saveProblem = datesProblem(datesToCheck, { requireEnd: publishing });
+  if (saveProblem) {
+    discardUploads(req.files);
+    return res.status(400).json({ success: false, message: saveProblem });
+  }
+
   // Handle images
   let pictures = existingPictures || [];
   if (req.files && req.files.length > 0) {
@@ -622,11 +692,27 @@ export const updateEvent = catchAsync(async (req, res, next) => {
     category,
 
     familyFriendly,
+    showAvailability: parseShowAvailability(showAvailability),
     invitation:
       invitation === undefined
         ? undefined
         : { enabled: invitation === true || invitation === "true" },
   };
+
+  // Older clients don't send these fields: leave their music untouched. An
+  // explicit empty/invalid value clears it, so music can be removed as well.
+  if (
+    spotifyType !== undefined ||
+    spotifyId !== undefined ||
+    spotifyTitle !== undefined
+  ) {
+    const music = normalizeSpotify({ spotifyType, spotifyId, spotifyTitle });
+    for (const field of ["spotifyType", "spotifyId", "spotifyTitle"]) {
+      if ({ spotifyType, spotifyId, spotifyTitle }[field] !== undefined) {
+        updateData[field] = music[field];
+      }
+    }
+  }
 
   // Remove undefined
   Object.keys(updateData).forEach(
@@ -647,6 +733,15 @@ export const updateEvent = catchAsync(async (req, res, next) => {
       success: false,
       message: "You do not have access to this event",
     });
+  }
+
+  // Postponing keeps the original date and never lets an older copy of the
+  // edit page undo it (see utils/postponement.js).
+  if (updateData.dates !== undefined) {
+    updateData.dates = normalizeDatesUpdate(
+      existingEvent.dates,
+      updateData.dates,
+    );
   }
 
   // A late draft autosave must not unpublish an event that was just published.
@@ -724,5 +819,97 @@ export const updateEvent = catchAsync(async (req, res, next) => {
     success: true,
     event: updatedEvent,
     message: "Event updated successfully",
+  });
+});
+
+// ── ORGANIZER PROFILE (public stats, optional auth) ─────────────────────
+// Verifies the access token when one is present but never rejects guests,
+// so the profile card works for signed-out visitors too.
+const optionalUser = (req) => {
+  try {
+    return jwt.verify(
+      req.cookies?.accessToken,
+      process.env.ACCESS_TOKEN_SECRET,
+    );
+  } catch {
+    return null;
+  }
+};
+
+export const getOrganizerStats = catchAsync(async (req, res, next) => {
+  const { eventId } = req.params;
+
+  if (!mongoose.isValidObjectId(eventId)) {
+    return next(new AppError("Event not found", 404));
+  }
+
+  const event = await Event.findById(eventId).select("adminId deletedAt").lean();
+  if (!event || event.deletedAt || !event.adminId) {
+    return next(new AppError("Event not found", 404));
+  }
+
+  const [profile, eventsCount] = await Promise.all([
+    AdminProfile.findById(event.adminId)
+      .select("organizationName avatarUrl companyLogo businessType followers")
+      .lean(),
+    Event.countDocuments({ adminId: event.adminId, deletedAt: null }),
+  ]);
+
+  if (!profile) {
+    return next(new AppError("Event not found", 404));
+  }
+
+  const user = optionalUser(req);
+
+  res.status(200).json({
+    success: true,
+    organizer: {
+      adminId: event.adminId,
+      organizationName: profile.organizationName,
+      avatarUrl: profile.avatarUrl || profile.companyLogo || null,
+      businessType: profile.businessType || "Event Organizer",
+      eventsCount,
+      followersCount: profile.followers?.length || 0,
+      // null = signed out (client keeps the button neutral instead of a state)
+      isFollowing: user
+        ? Boolean(
+            profile.followers?.some((f) => String(f) === String(user.id)),
+          )
+        : null,
+    },
+  });
+});
+
+// Toggles the signed-in user in the organizer's followers list.
+export const toggleOrganizerFollow = catchAsync(async (req, res, next) => {
+  const { eventId } = req.params;
+  const userId = req.user.id;
+
+  const event = await Event.findById(eventId).select("adminId deletedAt").lean();
+  if (!event || event.deletedAt || !event.adminId) {
+    return next(new AppError("Event not found", 404));
+  }
+
+  const profile = await AdminProfile
+    .findById(event.adminId)
+    .select("followers");
+  if (!profile) {
+    return next(new AppError("Event not found", 404));
+  }
+
+  const isFollowing = profile.followers.some(
+    (f) => String(f) === String(userId),
+  );
+
+  const updated = await AdminProfile.findByIdAndUpdate(
+    event.adminId,
+    isFollowing ? { $pull: { followers: userId } } : { $addToSet: { followers: userId } },
+    { new: true },
+  ).select("followers");
+
+  res.status(200).json({
+    success: true,
+    isFollowing: !isFollowing,
+    followersCount: updated.followers.length,
   });
 });

@@ -14,6 +14,7 @@ import {
   get_transaction_by_id,
   get_revenue_history,
   getEvents,
+  getSales,
 } from "../controllers/analytics.controller.js";
 import {
   upload,
@@ -21,10 +22,25 @@ import {
   createTickets,
   createInvitation,
 } from "../controllers/events.controller.js";
+import {
+  listMyReferrals,
+  createMyReferral,
+  getMyReferral,
+  updateMyReferral,
+} from "../controllers/referral.controller.js";
 import { authenticateTokenMiddleware } from "../middlewares/authenticateToken.js";
 import { requireRole } from "../middlewares/requireRole.js";
 const adminOnly = requireRole("admin");
+// The admin area is also opened by club owners (they see no events, so they
+// get empty lists). Keep that working while still refusing everyone else.
+const adminArea = requireRole("admin", "club_owner");
 const adminRouter = express.Router();
+
+// Promoter referral codes and what each one sold.
+adminRouter.get("/referrals", authenticateTokenMiddleware, adminOnly, listMyReferrals);
+adminRouter.post("/referrals", authenticateTokenMiddleware, adminOnly, createMyReferral);
+adminRouter.get("/referrals/:id", authenticateTokenMiddleware, adminOnly, getMyReferral);
+adminRouter.patch("/referrals/:id", authenticateTokenMiddleware, adminOnly, updateMyReferral);
 
 adminRouter.get("/admin_users", authenticateTokenMiddleware, getAdminProfile);
 adminRouter.get("/users", authenticateTokenMiddleware, adminOnly, getUsers);
@@ -86,13 +102,13 @@ adminRouter.get(
 adminRouter.get(
   "/analytics/transactions",
   authenticateTokenMiddleware,
-  adminOnly,
+  adminArea,
   getTransactionLedger,
 );
 adminRouter.get(
   "/analytics/transactions/:id",
   authenticateTokenMiddleware,
-  adminOnly,
+  adminArea,
   get_transaction_by_id,
 );
 adminRouter.get(
@@ -102,10 +118,11 @@ adminRouter.get(
   get_revenue_history,
 );
 adminRouter.get(
-  "/events",
+  "/analytics/sales",
   authenticateTokenMiddleware,
-  adminOnly,
-  getEvents,
+  adminArea,
+  getSales,
 );
+adminRouter.get("/events", authenticateTokenMiddleware, adminArea, getEvents);
 
 export default adminRouter;

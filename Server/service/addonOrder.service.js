@@ -59,6 +59,8 @@ export async function getAddonConfig() {
 }
 
 const eventEnded = (event) => {
+  // Postponed with no new date yet: the stored start is the old date.
+  if (event.dates?.dateTbd === true) return false;
   const end = event.dates?.end?.dateTime || event.dates?.start?.dateTime;
   return Boolean(end) && new Date(end).getTime() < Date.now();
 };

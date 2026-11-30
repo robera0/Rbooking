@@ -70,9 +70,31 @@ const UserTicketSchema = new mongoose.Schema(
       default: "",
     },
 
+    // Which of the organizer's Telebirr numbers received the payment, worked
+    // out when the receipt was verified. accountNumber is null when two of
+    // their numbers share the same holder name. Absent on orders paid before
+    // this was recorded, and on free orders.
+    paidTo: {
+      provider: String,
+      accountNumber: String,
+      receiverName: String,
+    },
+
     purchasedAt: {
       type: Date,
       default: Date.now,
+    },
+
+    // Set when the buyer used a promoter's referral code. The name and code
+    // are copied so reports stay right even if the code is edited later.
+    referral: {
+      referralId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Referral",
+        default: undefined,
+      },
+      code: String,
+      name: String,
     },
 
     // Refund + commission snapshots. The snapshot keeps historical revenue
@@ -104,8 +126,10 @@ const UserTicketSchema = new mongoose.Schema(
 );
 
 UserTicketSchema.index({ userId: 1, ticketId: 1 });
+// Sales figures group paid and refunded orders by ticket type.
 UserTicketSchema.index({ status: 1, purchasedAt: -1 });
 UserTicketSchema.index({ ticketId: 1, status: 1 });
+UserTicketSchema.index({ "referral.referralId": 1, status: 1 });
 // One Telebirr receipt can pay for one order. Partial so tickets without a
 // referenceId (unverified, or verified before this field existed) don't
 // collide with each other.

@@ -38,6 +38,8 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    resetToken: String,
+    resetTokenExpires: Date,
     lastLoginAt: { type: Date, default: null },
     // Soft delete: orders and transactions still point at this account.
     deletedAt: { type: Date, default: null },
@@ -49,6 +51,8 @@ userSchema.set("toJSON", {
   transform: function (doc, ret) {
     delete ret.password;
     delete ret.refreshTokens;
+    delete ret.resetToken;
+    delete ret.resetTokenExpires;
     return ret;
   },
 });
