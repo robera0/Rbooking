@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { ArrowLeft } from "lucide-react";
+import api from "../../src/Context/api/api.config";
+import { canOrderExtras } from "./extrasEligibility";
 import ExtrasOrderForm from "./ExtrasOrderForm";
 import ExtrasOrderCard from "./ExtrasOrderCard";
 import {
@@ -25,6 +27,12 @@ export default function ExtrasPage() {
     queryKey: ["addonOrders", eventId],
     queryFn: () => fetchEventAddonOrders(eventId),
   });
+
+  const event = useQuery({
+    queryKey: ["extrasEvent", eventId],
+    queryFn: async () => (await api.get(`/api/events/${eventId}`)).data.event,
+  });
+  const eventClosed = event.isSuccess && !canOrderExtras(event.data);
 
   const create = useMutation({
     mutationFn: (items) => createAddonOrder(eventId, items),
@@ -60,6 +68,10 @@ export default function ExtrasPage() {
         <div className="h-40 animate-pulse rounded-2xl bg-[#1C1F22]" />
       ) : config.isError ? (
         <p className="rounded-2xl bg-red-500/10 p-4 text-sm text-red-300">{apiMessage(config.error)}</p>
+      ) : eventClosed ? (
+        <p className="rounded-2xl border border-white/[0.06] bg-[#1C1F22] p-5 text-sm text-gray-400">
+          This event has ended or is no longer active, so extras can't be ordered for it.
+        </p>
       ) : available.length === 0 ? (
         <p className="rounded-2xl border border-white/[0.06] bg-[#1C1F22] p-5 text-sm text-gray-400">
           Extras are not available right now. Please check back later.

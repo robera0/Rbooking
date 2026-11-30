@@ -21,6 +21,7 @@ import { useAdminEventService } from "@/Context/EventAdminContest";
 import { Toaster } from "react-hot-toast";
 import api from "../src/Context/api/api.config";
 import { useAddonConfig } from "./extras/extras.api";
+import { canOrderExtras } from "./extras/extrasEligibility";
 export const Cards = ({
   header,
   num,
@@ -384,6 +385,7 @@ export const EventTable = ({ search = "", filter = "" }) => {
                   </td>
                   {showExtras && (
                     <td className="px-6 py-4 text-center">
+                      {canOrderExtras(item) && (
                       <button
                         onClick={() =>
                           navigate(`/admin/events/${item?._id}/extras`)
@@ -392,6 +394,7 @@ export const EventTable = ({ search = "", filter = "" }) => {
                       >
                         Extras
                       </button>
+                      )}
                     </td>
                   )}
                 </tr>

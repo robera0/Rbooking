@@ -559,7 +559,11 @@ const EditEvent = () => {
           <div className="w-12 md:w-16 h-1 md:h-1.5 bg-[#FF7A00] ml-14" />
         </div>
         <div className="flex flex-wrap gap-4">
-          <ExtrasLink eventId={eventId} className="mt-4 md:mt-0" />
+          <ExtrasLink
+            eventId={eventId}
+            event={eventData?.event}
+            className="mt-4 md:mt-0"
+          />
           <button
             onClick={() => handleSubmit()}
             disabled={updateMutation.isPending}

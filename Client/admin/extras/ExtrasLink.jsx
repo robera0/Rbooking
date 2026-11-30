@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
 import { Package } from "lucide-react";
 import { useAddonConfig } from "./extras.api";
+import { canOrderExtras } from "./extrasEligibility";
 
 // Entry point to the extras page; renders nothing when no extra is on offer.
-export default function ExtrasLink({ eventId, className = "" }) {
+export default function ExtrasLink({ eventId, event, className = "" }) {
   const { data } = useAddonConfig();
-  if (!data?.anyAvailable) return null;
+  if (!data?.anyAvailable || !canOrderExtras(event)) return null;
   return (
     <Link
       to={`/admin/events/${eventId}/extras`}

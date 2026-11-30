@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Package } from "lucide-react";
 
@@ -5,7 +6,9 @@ import { Package } from "lucide-react";
 // the events list.
 export default function ExtrasPrompt({ eventId }) {
   const navigate = useNavigate();
-  return (
+  // Portaled to <body>: an animated page ancestor would otherwise become the
+  // containing block of `fixed` and push the dialog off screen.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-3xl border border-white/[0.08] bg-[#1C1F22] p-6 text-center">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FF7A00]/10 text-[#FF9A3D]">
@@ -32,6 +35,7 @@ export default function ExtrasPrompt({ eventId }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
