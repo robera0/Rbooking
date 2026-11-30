@@ -6,6 +6,7 @@ import UserService from "../service/user.service.js";
 import catchAsync from "../errors/catchAsync.js";
 import TicketService from "../service/ticket.service.js";
 import mongoose from "mongoose";
+import { adminOwnsEvent } from "../utils/adminOwnership.js";
 
 // Events are created with `adminId` set to the admin's AdminProfile._id
 // (see events.controller.js addEvent), not their User._id, so any query
@@ -143,6 +144,17 @@ export const get_transaction_by_id = catchAsync(async (req, res) => {
     return res
       .status(404)
       .json({ success: false, message: "Transaction not found" });
+  }
+
+  // An organizer may only open a transaction for one of their own events.
+  if (
+    req.user.role !== "super_admin" &&
+    !(await adminOwnsEvent(req.user.id, transaction.event))
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "You do not have access to this transaction",
+    });
   }
 
   const formattedTransaction = {

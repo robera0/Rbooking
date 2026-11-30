@@ -2,6 +2,8 @@
 // Small uppercase pill for event status, scan result and user role.
 
 import {
+  ADDON_STATUS_LABELS,
+  ADDON_STATUS_STYLES,
   ROLE_LABELS,
   ROLE_STYLES,
   SCAN_STATUS_LABELS,
@@ -14,6 +16,7 @@ const REGISTRY = {
   event: { labels: STATUS_LABELS, styles: STATUS_STYLES },
   scan: { labels: SCAN_STATUS_LABELS, styles: SCAN_STATUS_STYLES },
   role: { labels: ROLE_LABELS, styles: ROLE_STYLES },
+  addon: { labels: ADDON_STATUS_LABELS, styles: ADDON_STATUS_STYLES },
 };
 
 export default function StatusChip({

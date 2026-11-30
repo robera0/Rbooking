@@ -42,7 +42,43 @@ export const TABS = [
     label: "Users",
     hint: "Everyone on the platform",
   },
+  {
+    key: "addons",
+    label: "Add-ons",
+    hint: "Wristband and gate staff orders and prices",
+  },
 ];
+
+/* ── Event add-on orders ── */
+export const ADDON_STATUS_LABELS = {
+  pending_payment: "Awaiting payment",
+  paid: "Paid",
+  in_progress: "In progress",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+export const ADDON_STATUS_STYLES = {
+  pending_payment: "border-white/10 bg-white/5 text-gray-300",
+  paid: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
+  in_progress: "border-[#FF7A00]/25 bg-[#FF7A00]/10 text-[#FF9A3D]",
+  delivered: "border-sky-400/25 bg-sky-400/10 text-sky-300",
+  cancelled: "border-red-500/25 bg-red-500/10 text-red-400",
+};
+
+export const ADDON_TYPE_LABELS = {
+  wristband: "Wristbands",
+  gate_staff: "Gate staff",
+};
+
+/* Moves the API allows, keyed by current status. */
+export const ADDON_NEXT_STATUS = {
+  pending_payment: ["paid", "cancelled"],
+  paid: ["in_progress", "cancelled"],
+  in_progress: ["delivered"],
+  delivered: [],
+  cancelled: [],
+};
 
 /* ── Event status ── */
 export const EVENT_STATUS = {

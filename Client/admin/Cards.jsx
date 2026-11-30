@@ -20,6 +20,7 @@ import { renderTableSkeleton } from "./../src/components/Reusable";
 import { useAdminEventService } from "@/Context/EventAdminContest";
 import { Toaster } from "react-hot-toast";
 import api from "../src/Context/api/api.config";
+import { useAddonConfig } from "./extras/extras.api";
 export const Cards = ({
   header,
   num,
@@ -207,6 +208,8 @@ export const EventTable = ({ search = "", filter = "" }) => {
     filteredEvents.every((ev, idx) => selected.includes(getRowKey(ev, idx)));
 
   const someSelected = selected.length > 0 && !allSelected;
+  const { data: addonConfig } = useAddonConfig();
+  const showExtras = Boolean(addonConfig?.anyAvailable);
 
   return (
     <div className="w-full">
@@ -266,6 +269,11 @@ export const EventTable = ({ search = "", filter = "" }) => {
               <th className="px-6 py-4 w-[160px] text-center text-white font-bold uppercase tracking-wider text-[10px]">
                 invitation Ticket QR
               </th>
+              {showExtras && (
+                <th className="px-6 py-4 w-[160px] text-center text-white font-bold uppercase tracking-wider text-[10px]">
+                  Extras
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="text-gray-300 font-medium">
@@ -374,6 +382,18 @@ export const EventTable = ({ search = "", filter = "" }) => {
                       Invitation
                     </button>
                   </td>
+                  {showExtras && (
+                    <td className="px-6 py-4 text-center">
+                      <button
+                        onClick={() =>
+                          navigate(`/admin/events/${item?._id}/extras`)
+                        }
+                        className="group inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-5 py-2.5 text-[10px] font-black uppercase tracking-widest text-gray-400 transition-all duration-200 hover:border-[#FF7A00] hover:bg-[#FF7A00]/10 hover:text-[#FF7A00] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00]/50 active:scale-95"
+                      >
+                        Extras
+                      </button>
+                    </td>
+                  )}
                 </tr>
               );
             })}

@@ -45,6 +45,7 @@ import AdminSetting from "../admin/Setting";
 import PaymentSettings from "../admin/PaymentSettings";
 import TermsAndConditions from "../admin/TermsAndConditions";
 import EventQR from "../admin/EventQR";
+import ExtrasPage from "../admin/extras/ExtrasPage";
 import ContactUs from "../user/ContactUs";
 import api from "./Context/api/api.config";
 import GetScanner from "../admin/GateScanner";
@@ -188,6 +189,14 @@ export const router = createBrowserRouter([
               </PageWrapper>
             ),
             loader: editEventLoader,
+          },
+          {
+            path: "events/:eventId/extras",
+            element: (
+              <PageWrapper>
+                <ExtrasPage />
+              </PageWrapper>
+            ),
           },
           {
             path: "events/:eventId/qr",

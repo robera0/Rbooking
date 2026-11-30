@@ -3,6 +3,7 @@
 // Used by UserDetailsDrawer (GET /api/superadmin/users/:id).
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
@@ -32,7 +33,9 @@ export default function Drawer({
     };
   }, [open, onClose]);
 
-  return (
+  // Portaled to <body>: an animated ancestor (page transition) would otherwise
+  // become the containing block of `fixed` and push the footer off screen.
+  return createPortal(
     <AnimatePresence>
       {open ? (
         <motion.div
@@ -95,6 +98,7 @@ export default function Drawer({
           </motion.aside>
         </motion.div>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

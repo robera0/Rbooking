@@ -29,11 +29,31 @@ const adminRouter = express.Router();
 adminRouter.get("/admin_users", authenticateTokenMiddleware, getAdminProfile);
 adminRouter.get("/users", authenticateTokenMiddleware, adminOnly, getUsers);
 adminRouter.post("/users", authenticateTokenMiddleware, adminOnly, addUser);
-adminRouter.put("/users/:userId", authenticateTokenMiddleware, adminOnly, updateUser);
-adminRouter.post("/users/delete", authenticateTokenMiddleware, adminOnly, deleteUsers);
-adminRouter.post("/users/suspend", authenticateTokenMiddleware, adminOnly, suspendUsers);
+adminRouter.put(
+  "/users/:userId",
+  authenticateTokenMiddleware,
+  adminOnly,
+  updateUser,
+);
+adminRouter.post(
+  "/users/delete",
+  authenticateTokenMiddleware,
+  adminOnly,
+  deleteUsers,
+);
+adminRouter.post(
+  "/users/suspend",
+  authenticateTokenMiddleware,
+  adminOnly,
+  suspendUsers,
+);
 
-adminRouter.delete("/events/delete", authenticateTokenMiddleware, adminOnly, deleteEvents);
+adminRouter.delete(
+  "/events/delete",
+  authenticateTokenMiddleware,
+  adminOnly,
+  deleteEvents,
+);
 adminRouter.post(
   "/addEvents",
   authenticateTokenMiddleware,
@@ -55,23 +75,37 @@ adminRouter.post(
   createTickets,
 );
 
-// Analytics
+// Analytics — every route here reads order or revenue data, so none of them
+// may run without a session and an admin role.
 adminRouter.get(
   "/analytics/dashboard",
   authenticateTokenMiddleware,
+  adminOnly,
   get_dashboard_stats,
 );
-adminRouter.get("/analytics/transactions", getTransactionLedger);
+adminRouter.get(
+  "/analytics/transactions",
+  authenticateTokenMiddleware,
+  adminOnly,
+  getTransactionLedger,
+);
 adminRouter.get(
   "/analytics/transactions/:id",
   authenticateTokenMiddleware,
+  adminOnly,
   get_transaction_by_id,
 );
 adminRouter.get(
   "/analytics/revenue",
   authenticateTokenMiddleware,
+  adminOnly,
   get_revenue_history,
 );
-adminRouter.get("/events", authenticateTokenMiddleware, getEvents);
+adminRouter.get(
+  "/events",
+  authenticateTokenMiddleware,
+  adminOnly,
+  getEvents,
+);
 
 export default adminRouter;

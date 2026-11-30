@@ -11,6 +11,7 @@ import catchAsync from "../errors/catchAsync.js";
 import mongoose from "mongoose";
 import { Event } from "../models/events.model.js";
 import { resolveStatusUpdate } from "../utils/eventStatus.js";
+import { adminOwnsEvent } from "../utils/adminOwnership.js";
 import {
   syncEventTickets,
   TicketSyncError,
@@ -298,7 +299,7 @@ export const getEvents = catchAsync(async (req, res, next) => {
   // "draft" event (created but never finished/published, possibly with no
   // ticket types configured yet) was showing up here and appearing as
   // "Sold Out" instead of just not being visible at all.
-  const query = { status: "published" };
+  const query = { status: "published", deletedAt: null };
 
   if (type) {
     query.type = {
@@ -378,7 +379,7 @@ export const featuredEvents = catchAsync(async (req, res, next) => {
     });
   }
   console.log("Fetching from database...");
-  const events = await EventService.find({ status: "published" })
+  const events = await EventService.find({ status: "published", deletedAt: null })
     .sort({ "date.start.dateTime": 1 })
     .limit(limit);
 
@@ -467,7 +468,7 @@ export const fetchEventsId = catchAsync(async (req, res, next) => {
   }
 
   const event = await EventService.findById(eventId);
-  if (!event) {
+  if (!event || event.deletedAt) {
     return res.status(404).json({ message: "Event not found" });
   }
 
@@ -516,7 +517,7 @@ export const getEventById = catchAsync(async (req, res, next) => {
     }
   }
   const event = await EventService.findById(eventId);
-  if (!event) {
+  if (!event || event.deletedAt) {
     return res.status(404).json({ success: false, message: "Event not found" });
   }
   // The real Ticket documents (with stable _id), not just the priceRanges
@@ -633,8 +634,19 @@ export const updateEvent = catchAsync(async (req, res, next) => {
   );
 
   const existingEvent = await EventService.findById(eventId);
-  if (!existingEvent) {
+  if (!existingEvent || existingEvent.deletedAt) {
     return res.status(404).json({ success: false, message: "Event not found" });
+  }
+
+  // Only the organizer who owns the event (or a super admin) may edit it.
+  if (
+    req.user.role !== "super_admin" &&
+    !(await adminOwnsEvent(req.user.id, existingEvent))
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "You do not have access to this event",
+    });
   }
 
   // A late draft autosave must not unpublish an event that was just published.

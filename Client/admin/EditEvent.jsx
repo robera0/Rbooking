@@ -35,6 +35,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
 import DatePickerPanel from "@/components/DatePickerPanel";
+import ExtrasLink from "./extras/ExtrasLink";
 
 // ─── Section Card ──────────────────────────────────────────────────────────
 const SectionCard = ({ icon: Icon, title, badge, children }) => (
@@ -557,7 +558,8 @@ const EditEvent = () => {
           </div>
           <div className="w-12 md:w-16 h-1 md:h-1.5 bg-[#FF7A00] ml-14" />
         </div>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-4">
+          <ExtrasLink eventId={eventId} className="mt-4 md:mt-0" />
           <button
             onClick={() => handleSubmit()}
             disabled={updateMutation.isPending}

@@ -9,6 +9,7 @@ import {
 } from "../controllers/ticket.controller.js";
 
 import { authenticateTokenMiddleware } from "../middlewares/authenticateToken.js";
+import { requireRole } from "../middlewares/requireRole.js";
 
 const ticketRouter = express.Router();
 
@@ -29,7 +30,15 @@ ticketRouter.post(
   authenticateTokenMiddleware,
   verifyTicket,
 );
-ticketRouter.patch("/ticket/:ticketId/status", updateTicketStatus);
+// Changing an order's status affects money and check-in state, so it needs a
+// real session and a role. The controller also checks event ownership and
+// only lets a super admin issue refunds.
+ticketRouter.patch(
+  "/ticket/:ticketId/status",
+  authenticateTokenMiddleware,
+  requireRole("admin", "super_admin"),
+  updateTicketStatus,
+);
 ticketRouter.patch("/tickets/qr", authenticateTokenMiddleware, scanTicket);
 
 export default ticketRouter;

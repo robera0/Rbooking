@@ -23,6 +23,8 @@ import { eventService } from "@/Context/ApiEvent";
 import { CustomSelect } from "./Cards";
 import { getFriendlyErrorMessage, userMessageError } from "@/lib/errorMessages";
 import api from "../src/Context/api/api.config";
+import ExtrasPrompt from "./extras/ExtrasPrompt";
+import { fetchAddonConfig } from "./extras/extras.api";
 
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { StaticDateTimePicker } from "@mui/x-date-pickers/StaticDateTimePicker";
@@ -674,6 +676,7 @@ const AddEvent = () => {
   // whether publishing already succeeded (so no later autosave can touch it).
   const inFlightSaveRef = useRef(null);
   const publishedRef = useRef(false);
+  const [extrasEventId, setExtrasEventId] = useState(null);
 
   const hasUnsavedChanges =
     JSON.stringify(formData) !== JSON.stringify(EMPTY_FORM);
@@ -949,9 +952,16 @@ const AddEvent = () => {
           border: "1px solid #FF7A00",
         },
       });
+      const publishedId = draftIdRef.current;
       setFormData(EMPTY_FORM);
       draftIdRef.current = null;
-      setTimeout(() => navigate("/admin/events"), 2000);
+      // Optional prompt: only when the platform offers extras right now.
+      fetchAddonConfig()
+        .then((config) => {
+          if (config.anyAvailable && publishedId) setExtrasEventId(publishedId);
+          else navigate("/admin/events");
+        })
+        .catch(() => navigate("/admin/events"));
     },
     onError: (err) => toast.error(getFriendlyErrorMessage(err)),
   });
@@ -972,6 +982,7 @@ const AddEvent = () => {
 
   return (
     <div className="w-full max-w-full space-y-8 pb-20">
+      {extrasEventId ? <ExtrasPrompt eventId={extrasEventId} /> : null}
       <div className="flex flex-wrap justify-between items-end mb-12 border-b border-white/[0.04] pb-8">
         <div className="space-y-2">
           <div className="flex items-center gap-4">

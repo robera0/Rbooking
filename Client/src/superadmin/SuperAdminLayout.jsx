@@ -12,6 +12,7 @@ import {
   ChevronDown,
   Clock3,
   LogOut,
+  Package,
   ScanLine,
   ShieldCheck,
   User,
@@ -30,12 +31,14 @@ import EventsPage from "./pages/EventsPage";
 import RevenuePage from "./pages/RevenuePage";
 import ScannerPage from "./pages/ScannerPage";
 import UsersPage from "./pages/UsersPage";
+import AddonsPage from "./pages/AddonsPage";
 
 const TAB_ICONS = {
   events: CalendarDays,
   revenue: Wallet,
   scanner: ScanLine,
   users: Users,
+  addons: Package,
 };
 
 const PAGE_BY_TAB = {
@@ -43,6 +46,7 @@ const PAGE_BY_TAB = {
   revenue: RevenuePage,
   scanner: ScannerPage,
   users: UsersPage,
+  addons: AddonsPage,
 };
 
 export default function SuperAdminLayout() {

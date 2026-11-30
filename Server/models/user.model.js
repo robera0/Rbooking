@@ -38,6 +38,9 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    lastLoginAt: { type: Date, default: null },
+    // Soft delete: orders and transactions still point at this account.
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
