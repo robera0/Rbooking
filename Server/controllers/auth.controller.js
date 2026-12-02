@@ -1,4 +1,5 @@
 import {
+  ACCESS_TOKEN_SECRET,
   generateRefreshToken,
   generateAccessToken,
   verifyExchangeToken,
@@ -12,6 +13,10 @@ import AdminProfileService from "../service/adminProfile.service.js";
 import UserService from "../service/user.service.js";
 import catchAsync from "../errors/catchAsync.js";
 import AppError from "../errors/AppError.js";
+import {
+  clearSessionCookies,
+  revokeRefreshToken,
+} from "../utils/sessionCookies.js";
 import mongoose from "mongoose";
 dotenv.config();
 
@@ -172,6 +177,7 @@ export const registerAdmin = async (req, res) => {
 
     baseUserDocument.refreshTokens = [{ token: refreshToken }];
     await baseUserDocument.save();
+    await revokeRefreshToken(req.cookies?.refreshToken);
 
     res
       .cookie("accessToken", accessToken, cookieOptions())
@@ -294,6 +300,9 @@ export const login = catchAsync(async (req, res, next) => {
   }
 
   await user.save();
+  // Signing in replaces whoever was signed in on this browser, so their old
+  // refresh token cannot bring that session back later.
+  await revokeRefreshToken(req.cookies?.refreshToken);
 
   res
     .cookie("accessToken", accessToken, cookieOptions())
@@ -342,6 +351,7 @@ export const googleExchange = catchAsync(async (req, res, next) => {
     user.refreshTokens = user.refreshTokens.slice(-MAX_TOKENS);
   }
   await user.save();
+  await revokeRefreshToken(req.cookies?.refreshToken);
 
   res
     .cookie("accessToken", accessToken, cookieOptions())
@@ -362,6 +372,28 @@ export const refresh = catchAsync(async (req, res, next) => {
     decoded = jwt.verify(refreshToken, refreshToken_SECRET);
   } catch (error) {
     return next(new AppError(error.message, 401));
+  }
+
+  // If the browser still holds a valid access token for a DIFFERENT person
+  // than this refresh token, the two cookies come from different sign-ins.
+  // Never hand the older person's session back: end both and sign in again.
+  const currentAccess = req.cookies.accessToken;
+  if (currentAccess) {
+    try {
+      const access = jwt.verify(currentAccess, ACCESS_TOKEN_SECRET);
+      if (String(access.id) !== String(decoded.id)) {
+        console.warn(
+          "refresh refused: access token and refresh token belong to different users",
+        );
+        await revokeRefreshToken(refreshToken);
+        clearSessionCookies(res);
+        return res
+          .status(401)
+          .json({ message: "Session mismatch, please sign in again" });
+      }
+    } catch {
+      // An expired or invalid access token is exactly why we are refreshing.
+    }
   }
 
   const user = await UserModel.findById(decoded.id);
@@ -390,38 +422,12 @@ export const refresh = catchAsync(async (req, res, next) => {
     .json({ message: "Token refreshed" });
 });
 
-export const logout = catchAsync(async (req, res, next) => {
-  const refreshToken = req.cookies.refreshToken;
-
-  if (!refreshToken) {
-    return next(new AppError("Refresh token is required", 400));
-  }
-
-  const user = await UserService.findByRefreshToken(refreshToken);
-
-  if (!user) {
-    return next(new AppError("User not found or token invalid", 404));
-  }
-
-  user.refreshTokens = user.refreshTokens.filter(
-    (t) => t.token !== refreshToken,
-  );
-
-  await user.save();
-
-  res
-    .clearCookie("accessToken", {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
-      path: "/",
-    })
-    .clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
-      path: "/",
-    })
-    .status(200)
-    .json({ message: "Logged out successfully" });
+// Always ends the session on this browser, even when the access token has
+// already expired or the refresh cookie is missing. (It used to need a valid
+// access token, so a stale one made logout fail and left the old session's
+// cookies in place.)
+export const logout = catchAsync(async (req, res) => {
+  await revokeRefreshToken(req.cookies?.refreshToken);
+  clearSessionCookies(res);
+  res.status(200).json({ message: "Logged out successfully" });
 });

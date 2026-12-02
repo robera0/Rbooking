@@ -14,6 +14,7 @@ import {
   ClipboardList,
   Share2,
 } from "lucide-react";
+import { signOut } from "@/lib/logout";
 import api from "../src/Context/api/api.config";
 import { eventService } from "../src/Context/ApiEvent";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,17 +24,7 @@ const SideBar = ({ action, onClose }) => {
   const { user } = eventService();
   const isClubOwner = user?.role === "club_owner";
 
-  const handleLogout = async () => {
-    try {
-      await api.post(`/api/auth/logout`);
-
-      queryClient.clear();
-      window.location.href = "/login";
-    } catch (error) {
-      console.error("Logout failed", error);
-      window.location.href = "/login";
-    }
-  };
+  const handleLogout = () => signOut(queryClient);
 
   return (
     <div className="flex flex-col h-full bg-[#1C1F22]">

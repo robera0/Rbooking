@@ -28,6 +28,8 @@ const LoginUser = () => {
     onSuccess: async (data) => {
       if (data.message === "Logged in successfully") {
         setIsLoggedIn(true);
+        // Forget everything cached for the previous person on this browser.
+        queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "user" });
         queryClient.removeQueries({ queryKey: ["user"] });
         await queryClient.refetchQueries({ queryKey: ["user"] });
         toast.success("Logged in successfully");

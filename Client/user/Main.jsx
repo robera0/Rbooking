@@ -29,6 +29,8 @@ import { useService } from "../src/Context/ServiceContext";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import { eventService } from "@/Context/ApiEvent";
 import api from "../src/Context/api/api.config";
+import { useQueryClient } from "@tanstack/react-query";
+import { signOut } from "@/lib/logout";
 import { useNavigate } from "react-router-dom";
 import { useState, useMemo, useEffect, useCallback } from "react";
 
@@ -252,14 +254,8 @@ const Main = () => {
     [],
   );
 
-  const handleLogout = useCallback(async () => {
-    try {
-      await api.post("/api/auth/logout", {});
-      window.location.href = "/login";
-    } catch (error) {
-      console.error("Logout failed", error);
-    }
-  }, []);
+  const queryClient = useQueryClient();
+  const handleLogout = useCallback(() => signOut(queryClient), [queryClient]);
 
   useEffect(() => {
     if (user && user.role === "admin") {

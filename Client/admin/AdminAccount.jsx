@@ -28,6 +28,7 @@ import {
 import { CustomSelect } from "./Cards";
 import { eventService } from "@/Context/ApiEvent";
 import api from "../src/Context/api/api.config";
+import { signOut } from "@/lib/logout";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useService } from "@/Context/ServiceContext";
@@ -279,14 +280,7 @@ const AdminAccount = () => {
       toast.error("Failed to clear history", { id: "clear-history" }),
   });
 
-  const handleLogout = async () => {
-    try {
-      await api.post(`/api/auth/logout`, {});
-      window.location.href = "/login";
-    } catch {
-      toast.error("Logout failed. Please try again.");
-    }
-  };
+  const handleLogout = () => signOut(queryClient);
 
   const avatarSrc = preview
     ? preview

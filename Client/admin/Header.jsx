@@ -9,6 +9,7 @@ import {
   X,
   Power,
 } from "lucide-react";
+import { signOut } from "@/lib/logout";
 import api from "@/Context/api/api.config";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -56,16 +57,7 @@ const Header = ({ onMenuToggle }) => {
   const { userProfile, notifications, readNotification } = eventService();
   const { API_URL } = useService();
   const queryClient = useQueryClient();
-  const handleLogout = async () => {
-    try {
-      await api.post(`/api/auth/logout`);
-      queryClient.clear();
-      window.location.href = "/login";
-    } catch (error) {
-      console.error("Logout failed", error);
-      window.location.href = "/login";
-    }
-  };
+  const handleLogout = () => signOut(queryClient);
 
   const unreadCount =
     notifications?.notifications?.filter((n) => !n.read)?.length || 0;

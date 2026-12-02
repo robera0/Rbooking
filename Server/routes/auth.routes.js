@@ -98,7 +98,8 @@ authRouter.post("/login", login);
 authRouter.post("/forgot-password", resetLimiter(5), verifyEmail);
 authRouter.post("/reset-password", resetLimiter(10), resetPassword);
 authRouter.post("/google/exchange", googleExchange);
-authRouter.post("/logout", authenticateTokenMiddleware, logout);
+// No login required: logging out must work with an expired session too.
+authRouter.post("/logout", logout);
 authRouter.post("/tokens", refresh);
 
 authRouter.use(authenticateTokenMiddleware);
