@@ -1,0 +1,282 @@
+import mongoose from "mongoose";
+import { nanoid } from "nanoid";
+import QRCode from "qrcode";
+import { Event } from "../models/events.model.js";
+import { TicketModel } from "../models/ticket.model.js";
+import { UserTicketModel } from "../models/userTicket.model.js";
+import Transaction from "../models/transaction.model.js";
+import { AddonOrder } from "../models/addonOrder.model.js";
+import { cleanReceiptUrl } from "../utils/receiptUrl.js";
+import { parseAmount } from "../utils/amount.js";
+import { adminOwnsEvent } from "../utils/adminOwnership.js";
+import { nameMatchesAny, resolveReceiver } from "./receiver.service.js";
+import { AdminProfile } from "../models/adminProfile.model.js";
+import verifyReceipt from "./verifyRecipt.service.js";
+
+// A receipt older than this is refused (set to one day on purpose: people
+// may pay the night before to skip the queue).
+export const DOOR_RECEIPT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const DOOR_MAX_TICKETS = 20;
+const ADDIS_OFFSET_HOURS = 3;
+
+export class DoorSaleError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const TIME_KEYS = [
+  "paymentDate",
+  "transactionDate",
+  "paymentTime",
+  "transactionTime",
+  "dateTime",
+  "paidAt",
+  "date",
+  "createdAt",
+];
+
+/** Reads a receipt time as a Date, or null. Times without a zone are Addis time. */
+export function parseReceiptTime(value) {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  if (typeof value === "number") {
+    const date = new Date(value < 1e12 ? value * 1000 : value);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+
+  // 30-11-2026 14:32:11  or  30/11/2026 14:32
+  const dmy = text.match(
+    /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/,
+  );
+  if (dmy) {
+    const [d, m, y, h, min] = dmy.slice(1, 6).map(Number);
+    const sec = Number(dmy[6] ?? 0);
+    return new Date(Date.UTC(y, m - 1, d, h - ADDIS_OFFSET_HOURS, min, sec));
+  }
+  // 2026-11-30 14:32:11 (no zone) or full ISO with Z / offset
+  const iso = text.match(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/);
+  if (iso) {
+    const hasZone = /(Z|[+-]\d{2}:?\d{2})$/i.test(text);
+    const date = new Date(hasZone ? text : `${text.replace(" ", "T")}+03:00`);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  return null;
+}
+
+/** The time the receipt says the payment happened, or null if not readable. */
+export function receiptTimestamp(receipt) {
+  for (const key of TIME_KEYS) {
+    const found = parseReceiptTime(receipt?.[key]);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** "recent" | "old" | "unknown" (time not on the receipt). Future times count as recent. */
+export function receiptAge(receipt, now = Date.now()) {
+  const at = receiptTimestamp(receipt);
+  if (!at) return "unknown";
+  return now - at.getTime() > DOOR_RECEIPT_MAX_AGE_MS ? "old" : "recent";
+}
+
+/** How many tickets a payment buys, or null if it is not a whole number of tickets. */
+export function ticketsForAmount(amount, price) {
+  const paid = parseAmount(amount);
+  if (!(paid > 0) || !(price > 0)) return null;
+  const cents = Math.round(paid * 100);
+  const each = Math.round(price * 100);
+  if (cents % each !== 0) return null;
+  const quantity = cents / each;
+  return quantity >= 1 && quantity <= DOOR_MAX_TICKETS ? quantity : null;
+}
+
+async function organizerProfileFor(event) {
+  return (
+    (await AdminProfile.findById(event.adminId)) ||
+    (await AdminProfile.findOne({ userId: event.adminId }))
+  );
+}
+
+/** The organizer's published events with the tiers that can be sold at the door. */
+export async function doorSaleOptions(staffUserId) {
+  const profile = await AdminProfile.findOne({ userId: staffUserId })
+    .select("_id")
+    .lean();
+  const adminIds = [String(staffUserId), profile ? String(profile._id) : null]
+    .filter(Boolean)
+    .map((id) => new mongoose.Types.ObjectId(id));
+  const events = await Event.find({
+    adminId: { $in: adminIds },
+    deletedAt: null,
+    status: "published",
+  })
+    .select("name dates")
+    .sort({ "dates.start.dateTime": -1 })
+    .limit(30)
+    .lean();
+  const tiers = await TicketModel.find({
+    eventId: { $in: events.map((e) => e._id) },
+    isActive: { $ne: false },
+    price: { $gt: 0 },
+  })
+    .select("eventId name price availableQuantity")
+    .lean();
+  return events
+    .map((event) => ({
+      _id: event._id,
+      name: event.name,
+      startsAt: event.dates?.start?.dateTime ?? null,
+      tiers: tiers
+        .filter((t) => String(t.eventId) === String(event._id))
+        .map((t) => ({
+          _id: t._id,
+          name: t.name,
+          price: t.price,
+          available: t.availableQuantity,
+        })),
+    }))
+    .filter((event) => event.tiers.length > 0);
+}
+
+/**
+ * Sells tickets at the gate against a Telebirr receipt and checks them in.
+ * `verify` is injectable so tests do not call the real receipt service.
+ */
+export async function sellAtDoor(
+  { staffUserId, ticketId, receiptInput },
+  { verify = verifyReceipt, now = Date.now() } = {},
+) {
+  const receiptUrl = cleanReceiptUrl(receiptInput);
+  if (!receiptUrl) {
+    throw new DoorSaleError(
+      400,
+      "INVALID_LINK",
+      "That is not a receipt link. Scan the QR on the Telebirr receipt.",
+    );
+  }
+  if (!mongoose.isValidObjectId(ticketId)) {
+    throw new DoorSaleError(400, "NO_TICKET", "Choose a ticket type first.");
+  }
+
+  const tier = await TicketModel.findById(ticketId).lean();
+  if (!tier || tier.isActive === false || !(tier.price > 0)) {
+    throw new DoorSaleError(404, "TICKET_NOT_FOUND", "That ticket type is not on sale.");
+  }
+  const event = await Event.findById(tier.eventId).lean();
+  if (!event || event.deletedAt || !(await adminOwnsEvent(staffUserId, event))) {
+    throw new DoorSaleError(403, "NOT_YOUR_EVENT", "This event belongs to another organizer.");
+  }
+  const profile = await organizerProfileFor(event);
+  const receiverNames = (profile?.paymentMethods || [])
+    .filter((pm) => pm.provider?.toLowerCase() === "telebirr" && pm.receiverName)
+    .map((pm) => pm.receiverName);
+  if (receiverNames.length === 0) {
+    throw new DoorSaleError(400, "NO_TELEBIRR", "No Telebirr number is set up for this organizer.");
+  }
+
+  const looked = await verify(receiptUrl);
+  if (!looked || looked.error || !looked.receipt) {
+    throw new DoorSaleError(
+      400,
+      "RECEIPT_LOOKUP_FAILED",
+      looked?.error || "Could not read this receipt. Try scanning again.",
+    );
+  }
+  const receipt = looked.receipt;
+  if (receipt.transactionStatus !== "Completed") {
+    throw new DoorSaleError(400, "NOT_COMPLETED", "This payment is not completed.");
+  }
+  if (!nameMatchesAny(receipt.creditedPartyName, receiverNames)) {
+    throw new DoorSaleError(400, "WRONG_RECEIVER", "This payment was not sent to this organizer.");
+  }
+  if (!receipt.receiptNo) {
+    throw new DoorSaleError(400, "NO_RECEIPT_NUMBER", "The receipt has no number.");
+  }
+
+  const age = receiptAge(receipt, now);
+  if (age === "old") {
+    throw new DoorSaleError(400, "RECEIPT_TOO_OLD", "This payment is more than a day old.");
+  }
+
+  const quantity = ticketsForAmount(receipt.settledAmount, tier.price);
+  if (!quantity) {
+    throw new DoorSaleError(
+      400,
+      "AMOUNT_MISMATCH",
+      `Paid ${receipt.settledAmount}, but ${tier.name} costs ${tier.price} each. The amount must be a whole number of tickets.`,
+    );
+  }
+
+  if (
+    (await UserTicketModel.exists({ referenceId: receipt.receiptNo })) ||
+    (await AddonOrder.exists({ referenceId: receipt.receiptNo }))
+  ) {
+    throw new DoorSaleError(400, "RECEIPT_ALREADY_USED", "This receipt has already been used.");
+  }
+
+  const reserved = await TicketModel.findOneAndUpdate(
+    { _id: ticketId, availableQuantity: { $gte: quantity }, isActive: { $ne: false } },
+    { $inc: { availableQuantity: -quantity } },
+    { new: true },
+  );
+  if (!reserved) {
+    throw new DoorSaleError(400, "SOLD_OUT", `Not enough ${tier.name} tickets left for ${quantity}.`);
+  }
+
+  try {
+    const orderNo = `ORD-${nanoid(10)}`;
+    const userTicketId = new mongoose.Types.ObjectId();
+    const qrCode = await QRCode.toDataURL(
+      JSON.stringify({ userTicketId, token: orderNo }),
+      { width: 600, margin: 2, color: { dark: "#000000", light: "#ffffff" } },
+    );
+    const paidTo = resolveReceiver(receipt.creditedPartyName, profile.paymentMethods);
+    const sale = await UserTicketModel.create({
+      _id: userTicketId,
+      userId: staffUserId,
+      ticketId,
+      ticketType: tier.name,
+      quantity,
+      orderNo,
+      isVerified: true,
+      totalAmount: tier.price * quantity,
+      status: "paid",
+      qrCode,
+      receiptUrl,
+      referenceId: receipt.receiptNo,
+      ...(paidTo ? { paidTo } : {}),
+      channel: "door",
+      soldBy: staffUserId,
+      checked: { checkedIn: true, checkedInAt: new Date(now), checkedInBy: staffUserId },
+    });
+    await Transaction.create({
+      user: staffUserId,
+      event: tier.eventId,
+      ticket: sale._id,
+      isVerified: true,
+    });
+    return {
+      orderNo,
+      quantity,
+      total: tier.price * quantity,
+      ticketName: tier.name,
+      eventName: event.name,
+      receiptNo: receipt.receiptNo,
+      payer: receipt.payerName ?? receipt.debitPartyName ?? null,
+      paidAt: receiptTimestamp(receipt),
+      timeKnown: age !== "unknown",
+    };
+  } catch (error) {
+    // Give the seats back when the sale could not be saved (also covers two
+    // scans of one receipt racing: the unique receipt number lets one win).
+    await TicketModel.updateOne({ _id: ticketId }, { $inc: { availableQuantity: quantity } });
+    if (error?.code === 11000) {
+      throw new DoorSaleError(400, "RECEIPT_ALREADY_USED", "This receipt has already been used.");
+    }
+    throw error;
+  }
+}

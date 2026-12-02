@@ -52,6 +52,7 @@ import ExtrasPage from "../admin/extras/ExtrasPage";
 import ContactUs from "../user/ContactUs";
 import api from "./Context/api/api.config";
 import GetScanner from "../admin/GateScanner";
+import DoorSale from "../admin/DoorSale";
 import ClubRegistrationPage from "../club/Clubregistrationpage ·";
 import ClubRsvpPage from "../club/ClubRsvpPage";
 import ClubFloor from "../admin/ClubFloor";
@@ -257,6 +258,14 @@ export const router = createBrowserRouter([
             ),
           },
 
+          {
+            path: "door-sale",
+            element: (
+              <PageWrapper>
+                <DoorSale />
+              </PageWrapper>
+            ),
+          },
           {
             path: "ticket/qr",
             element: (

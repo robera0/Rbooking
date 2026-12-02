@@ -85,6 +85,11 @@ const UserTicketSchema = new mongoose.Schema(
       default: Date.now,
     },
 
+    // "door" = sold in person at the gate and checked in on the spot.
+    // Orders made in the app have no channel (treated as online).
+    channel: { type: String, enum: ["online", "door"], default: undefined },
+    soldBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: undefined },
+
     // Set when the buyer used a promoter's referral code. The name and code
     // are copied so reports stay right even if the code is edited later.
     referral: {

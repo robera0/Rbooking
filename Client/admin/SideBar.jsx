@@ -13,6 +13,7 @@ import {
   Sofa,
   ClipboardList,
   Share2,
+  Banknote,
 } from "lucide-react";
 import { signOut } from "@/lib/logout";
 import api from "../src/Context/api/api.config";
@@ -75,6 +76,13 @@ const SideBar = ({ action, onClose }) => {
                 path="/admin/referrals"
                 name="Referrals"
                 icon={<Share2 size={20} />}
+                onNavigate={onClose}
+              />
+
+              <SideMenu
+                path="/admin/door-sale"
+                name="Door Sale"
+                icon={<Banknote size={20} />}
                 onNavigate={onClose}
               />
 

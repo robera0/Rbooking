@@ -28,6 +28,10 @@ import {
   getMyReferral,
   updateMyReferral,
 } from "../controllers/referral.controller.js";
+import {
+  getDoorSaleOptions,
+  createDoorSale,
+} from "../controllers/doorSale.controller.js";
 import { authenticateTokenMiddleware } from "../middlewares/authenticateToken.js";
 import { requireRole } from "../middlewares/requireRole.js";
 const adminOnly = requireRole("admin");
@@ -35,6 +39,10 @@ const adminOnly = requireRole("admin");
 // get empty lists). Keep that working while still refusing everyone else.
 const adminArea = requireRole("admin", "club_owner");
 const adminRouter = express.Router();
+
+// Selling tickets at the gate against a Telebirr receipt.
+adminRouter.get("/door-sale/options", authenticateTokenMiddleware, adminOnly, getDoorSaleOptions);
+adminRouter.post("/door-sale", authenticateTokenMiddleware, adminOnly, createDoorSale);
 
 // Promoter referral codes and what each one sold.
 adminRouter.get("/referrals", authenticateTokenMiddleware, adminOnly, listMyReferrals);
