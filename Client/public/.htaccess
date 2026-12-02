@@ -20,3 +20,20 @@
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule . /index.html [L]
 </IfModule>
+
+# Caching rules. The page (index.html) must always be re-checked, so a deploy
+# reaches phones and PCs straight away. The built script and style files (index-XXXX.js/.css)
+# have a new name every build, so they can be kept for a year. Without this, browsers keep an old
+# index.html for hours and run the old site against the new server, which
+# shows "Something went wrong" until a hard refresh.
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "^_redirects$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "^index-[A-Za-z0-9_-]+\.(js|css)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>

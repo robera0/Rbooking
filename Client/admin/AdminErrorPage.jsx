@@ -1,5 +1,7 @@
 import { isRouteErrorResponse, useNavigate, useRouteError } from "react-router-dom";
+import { useEffect } from "react";
 import { AlertTriangle, ArrowLeft, RotateCw } from "lucide-react";
+import { reloadIfStale } from "@/lib/versionCheck";
 
 const isNotFound = (error) =>
   (isRouteErrorResponse(error) && error.status === 404) ||
@@ -11,6 +13,12 @@ export default function AdminErrorPage() {
   const error = useRouteError();
   const navigate = useNavigate();
   const notFound = isNotFound(error);
+
+  // A page that breaks right after a deploy is usually an old cached copy of
+  // the site talking to the new server. Load the new copy automatically.
+  useEffect(() => {
+    if (!notFound) reloadIfStale();
+  }, [notFound]);
 
   return (
     <div className="flex min-h-[60vh] w-full items-center justify-center p-4">
@@ -33,7 +41,9 @@ export default function AdminErrorPage() {
           {notFound ? null : (
             <button
               type="button"
-              onClick={() => navigate(0)}
+              onClick={async () => {
+                if (!(await reloadIfStale())) navigate(0);
+              }}
               className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#FF7A00] text-[11px] font-black uppercase tracking-widest text-white hover:bg-white hover:text-[#FF7A00]"
             >
               <RotateCw size={14} /> Try again

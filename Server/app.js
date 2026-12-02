@@ -123,6 +123,13 @@ app.set("trust proxy", 1);
 
 app.use(passport.initialize());
 
+// API answers are never reused from a browser cache, so phones never show
+// stale data after something changes.
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/super_admin/scan", scanLimiter);
 
