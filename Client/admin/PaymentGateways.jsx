@@ -145,7 +145,11 @@ const PaymentGateways = () => {
                       setFormData({ ...formData, paymentMethods: updated });
                     }}
                     className="w-full bg-transparent border border-[#5a4136]/40 rounded-lg p-2 text-sm text-[#e5e2e1] outline-none placeholder:text-gray-700"
-                    placeholder="First name only (Telebirr shows first name)"
+                    placeholder={
+                      method.provider === "CBE"
+                        ? "Full name on the CBE account"
+                        : "First name only (Telebirr shows first name)"
+                    }
                   />
                 </div>
 
@@ -223,20 +227,31 @@ const PaymentGateways = () => {
             );
           })}
 
-          <button
-            type="button"
-            onClick={() => {
-              const newMethods = [
-                ...(formData.paymentMethods || []),
-                { provider: "Telebirr", accountNumber: "", receiverName: "" },
-              ];
-              setFormData({ ...formData, paymentMethods: newMethods });
-              setEditingMethodIndex(newMethods.length - 1);
-            }}
-            className="w-full py-4 border border-dashed border-[#5a4136]/40 rounded-xl text-[#e2bfb0] opacity-80 hover:opacity-100 hover:text-[#ff6b00] hover:border-[#ff6b00] transition-all text-xs font-bold flex items-center justify-center gap-2"
-          >
-            <Plus size={16} /> Add New Payment Method
-          </button>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            {["Telebirr", "CBE"].map((provider) => (
+              <button
+                key={provider}
+                type="button"
+                onClick={() => {
+                  const newMethods = [
+                    ...(formData.paymentMethods || []),
+                    { provider, accountNumber: "", receiverName: "" },
+                  ];
+                  setFormData({
+                    ...formData,
+                    paymentMethods: newMethods,
+                    activePaymentMethods: [
+                      ...new Set([...(formData.activePaymentMethods || []), provider]),
+                    ],
+                  });
+                  setEditingMethodIndex(newMethods.length - 1);
+                }}
+                className="w-full py-4 border border-dashed border-[#5a4136]/40 rounded-xl text-[#e2bfb0] opacity-80 hover:opacity-100 hover:text-[#ff6b00] hover:border-[#ff6b00] transition-all text-xs font-bold flex items-center justify-center gap-2"
+              >
+                <Plus size={16} /> Add {provider} account
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -247,7 +262,10 @@ const PaymentGateways = () => {
               ...formData,
               paymentMethods: (formData.paymentMethods || []).map((m) => ({
                 ...m,
-                receiverName: m.receiverName?.trim().split(/\s+/)[0] || "",
+                receiverName:
+                  m.provider === "CBE"
+                    ? m.receiverName?.trim() || ""
+                    : m.receiverName?.trim().split(/\s+/)[0] || "",
               })),
             })
           }

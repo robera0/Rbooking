@@ -19,6 +19,8 @@ import {
 } from "../service/freeTickets.service.js";
 import { cleanReceiptUrl } from "../utils/receiptUrl.js";
 import verifyReceipt from "../service/verifyRecipt.service.js";
+import verifyCbeReceipt from "../service/verifyCbe.service.js";
+import { cbeLink, cleanCbeReference } from "../utils/cbeReceipt.js";
 import { notificationModel } from "../models/notification.model.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
 import { Event } from "../models/events.model.js";
@@ -34,6 +36,7 @@ import {
 import {
   getExpectedReceiver,
   nameMatchesAny,
+  receiverAccountMatches,
   resolveReceiver,
 } from "../service/receiver.service.js";
 import { recordAudit } from "../service/audit.service.js";
@@ -405,7 +408,13 @@ export const verifyTicket = async (req, res) => {
   const rawReceiptUrl = req.body.receiptUrl;
   // Buyers often paste the link with a trailing "." or spaces; clean it
   // before it reaches Odit.
-  const receiptUrl = cleanReceiptUrl(rawReceiptUrl);
+  // A CBE link says what it is; otherwise the buyer tells us the bank.
+  const bank =
+    req.body.bank === "cbe" || cbeLink(rawReceiptUrl) ? "CBE" : "Telebirr";
+  const receiptUrl =
+    bank === "CBE"
+      ? cleanCbeReference(rawReceiptUrl)
+      : cleanReceiptUrl(rawReceiptUrl);
 
   const userId = req.user.id;
 
@@ -430,7 +439,9 @@ export const verifyTicket = async (req, res) => {
     return fail(
       400,
       "INVALID_LINK",
-      "That doesn't look like a receipt link. Paste the link from your Telebirr payment message.",
+      bank === "CBE"
+        ? "That doesn't look like a CBE receipt. Paste the link from your CBE receipt."
+        : "That doesn't look like a receipt link. Paste the link from your Telebirr payment message.",
     );
   }
 
@@ -466,7 +477,7 @@ export const verifyTicket = async (req, res) => {
         "This order expired. Please book the ticket again.",
       );
 
-    const expected = await getExpectedReceiver(userTicket);
+    const expected = await getExpectedReceiver(userTicket, bank);
     if (expected.message) {
       return fail(
         expected.status,
@@ -481,7 +492,14 @@ export const verifyTicket = async (req, res) => {
 
     const TOTAL_AMOUNT = userTicket.totalAmount;
 
-    const isValid = await verifyReceipt(receiptUrl);
+    const isValid =
+      bank === "CBE"
+        ? await verifyCbeReceipt(receiptUrl, {
+            accountNumber: adminProfile.paymentMethods.find(
+              (pm) => pm.provider === "CBE",
+            )?.accountNumber,
+          })
+        : await verifyReceipt(receiptUrl);
 
     if (!isValid || isValid.error || !isValid.receipt) {
       return fail(
@@ -514,6 +532,17 @@ export const verifyTicket = async (req, res) => {
       );
     }
 
+    if (
+      bank === "CBE" &&
+      !receiverAccountMatches(receipt.receiverAccount, adminProfile.paymentMethods)
+    ) {
+      return fail(
+        400,
+        "RECEIVER_ACCOUNT_MISMATCH",
+        "This payment was not sent to the organizer's CBE account",
+      );
+    }
+
     if (!amountsMatch(receipt.settledAmount, TOTAL_AMOUNT)) {
       return fail(
         400,
@@ -531,9 +560,10 @@ export const verifyTicket = async (req, res) => {
       );
     }
 
-    const existingTicket = await UserTicketModel.findOne({
-      referenceId: receipt.receiptNo,
-    });
+    // Each bank numbers its own receipts, so CBE ones are kept apart.
+    const referenceId =
+      bank === "CBE" ? `CBE-${receipt.receiptNo}` : receipt.receiptNo;
+    const existingTicket = await UserTicketModel.findOne({ referenceId });
 
     if (existingTicket) {
       return fail(
@@ -548,7 +578,7 @@ export const verifyTicket = async (req, res) => {
     }
 
     // A receipt that paid for event add-ons cannot also pay for a ticket.
-    if (await AddonOrder.exists({ referenceId: receipt.receiptNo })) {
+    if (await AddonOrder.exists({ referenceId })) {
       return fail(
         400,
         "RECEIPT_ALREADY_USED",
@@ -561,6 +591,7 @@ export const verifyTicket = async (req, res) => {
     const paidTo = resolveReceiver(
       receipt.creditedPartyName,
       adminProfile.paymentMethods,
+      bank,
     );
     const updatedTicket = await UserTicketModel.findByIdAndUpdate(
       userTicketId,
@@ -568,7 +599,7 @@ export const verifyTicket = async (req, res) => {
         status: "paid",
         isVerified: true,
         receiptUrl,
-        referenceId: receipt.receiptNo,
+        referenceId,
         ...(paidTo ? { paidTo } : {}),
       },
       { new: true },

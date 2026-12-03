@@ -33,6 +33,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { readRef } from "@/lib/referral";
+import { useCbeEnabled } from "@/lib/useCbeEnabled";
+import BankTabs from "./BankTabs";
 import { createPortal } from "react-dom";
 import { Skeleton } from "boneyard-js/react";
 import { eventService } from "@/Context/ApiEvent";
@@ -119,6 +121,14 @@ export default function CheckoutModal({
   paymentMethods = [],
 }) {
   const [phone, setPhone] = useState("");
+  const cbeEnabled = useCbeEnabled();
+  const [chosenBank, setChosenBank] = useState("");
+  const usable = (paymentMethods || []).filter(
+    (m) => m.provider !== "CBE" || cbeEnabled,
+  );
+  const banks = [...new Set(usable.map((m) => m.provider || "Telebirr"))];
+  const bank = banks.includes(chosenBank) ? chosenBank : banks[0];
+  const shownMethods = usable.filter((m) => (m.provider || "Telebirr") === bank);
   const [isLoading, setIsLoading] = useState(false);
   const [quantityStr, setQuantityStr] = useState("1");
   const { setQuantity, API_URL } = useService();
@@ -195,6 +205,7 @@ export default function CheckoutModal({
 
         navigate(`/tickets_home/verify/${data.userTicket._id}`, {
           state: {
+            bank,
             orderNo: data.userTicket.orderNo,
             eventName: name,
             eventId,
@@ -407,8 +418,11 @@ export default function CheckoutModal({
             Payment Options
           </p>
           <div className="flex flex-col gap-3">
-            {paymentMethods && paymentMethods.length > 0 ? (
-              paymentMethods.map((method, idx) => (
+            {banks.length > 1 && (
+              <BankTabs banks={banks} value={bank} onChange={setChosenBank} />
+            )}
+            {shownMethods.length > 0 ? (
+              shownMethods.map((method, idx) => (
                 <div
                   key={idx}
                   onClick={() => copyNumberToClipboard(method.accountNumber)}
@@ -417,14 +431,16 @@ export default function CheckoutModal({
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
                       <p className="text-[9px] font-black uppercase tracking-[0.3em] text-[#FF7A00]">
-                        {method.provider} Number
+                        {method.provider} {method.provider === "CBE" ? "Account" : "Number"}
                       </p>
                       <p className="text-xl font-black tracking-wider text-white font-mono">
                         {method.accountNumber}
                       </p>
 
                       <p className="text-xl font-black tracking-wider text-white font-mono">
-                        {method.receiverName?.split(" ")[0]}
+                        {method.provider === "CBE"
+                          ? method.receiverName
+                          : method.receiverName?.split(" ")[0]}
                       </p>
                     </div>
                     <div className="flex flex-col items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity">

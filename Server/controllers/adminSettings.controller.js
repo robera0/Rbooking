@@ -36,11 +36,26 @@ export const updateAdminSettings = catchAsync(async (req, res) => {
   const adminId = req.user.id;
   
   if (req.body.paymentMethods) {
-    // Telebirr is the only provider wired up for payment verification.
-    if (req.body.paymentMethods.some((pm) => pm.provider !== "Telebirr")) {
+    // Telebirr and CBE are the providers wired up for payment verification.
+    if (
+      req.body.paymentMethods.some(
+        (pm) => !["Telebirr", "CBE"].includes(pm.provider),
+      )
+    ) {
       return res.status(400).json({
-        message: "Only Telebirr is supported as a payment provider",
+        message: "Only Telebirr and CBE are supported as payment providers",
       });
+    }
+    if (
+      req.body.paymentMethods.some(
+        (pm) =>
+          pm.provider === "CBE" &&
+          !/^\d{13}$/.test(String(pm.accountNumber ?? "").replace(/\s/g, "")),
+      )
+    ) {
+      return res
+        .status(400)
+        .json({ message: "A CBE account number has 13 digits" });
     }
 
     // Telebirr's receipt API only ever returns the payer's first name, so
@@ -49,7 +64,14 @@ export const updateAdminSettings = catchAsync(async (req, res) => {
     // too in case a request bypasses it.
     const normalizedPaymentMethods = req.body.paymentMethods.map((pm) => ({
       ...pm,
-      receiverName: pm.receiverName?.trim().split(/\s+/)[0] || "",
+      // CBE shows the full name, so only Telebirr is cut to the first one.
+      receiverName:
+        pm.provider === "CBE"
+          ? pm.receiverName?.trim() || ""
+          : pm.receiverName?.trim().split(/\s+/)[0] || "",
+      ...(pm.provider === "CBE" && {
+        accountNumber: String(pm.accountNumber).replace(/\s/g, ""),
+      }),
     }));
 
     const profile = await AdminProfile.findOneAndUpdate(

@@ -274,7 +274,9 @@ const RegistrationPage = () => {
           // name, so a receiver name saved with a surname attached can
           // never match on verification - keep only the first word.
           receiverName:
-            currentPayment.receiverName?.trim().split(/\s+/)[0] || "",
+            currentPayment.provider === "CBE"
+              ? currentPayment.receiverName?.trim() || ""
+              : currentPayment.receiverName?.trim().split(/\s+/)[0] || "",
         },
       ],
     }));
@@ -884,7 +886,7 @@ const RegistrationPage = () => {
                     options={[
                       { value: "Telebirr", label: "Telebirr" },
                       // { value: "Abyssinia Bank", label: "Abyssinia Bank" },
-                      //{ value: "CBE", label: "CBE" },
+                      { value: "CBE", label: "CBE" },
                       // { value: "MPSA", label: "MPSA" },
                     ]}
                   />
@@ -926,7 +928,11 @@ const RegistrationPage = () => {
                         receiverName: e.target.value,
                       }))
                     }
-                    placeholder="First name only (Telebirr shows first name)"
+                    placeholder={
+                      currentPayment.provider === "CBE"
+                        ? "Full name on the CBE account"
+                        : "First name only (Telebirr shows first name)"
+                    }
                     className="w-full"
                   />
                 </div>

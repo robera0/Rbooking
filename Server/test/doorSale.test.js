@@ -145,6 +145,29 @@ describe("door sale (database)", () => {
     assert.equal((await TicketModel.findById(o.tier._id)).availableQuantity, 48);
   });
 
+  test("a CBE receipt link sells against the organizer's CBE account", async () => {
+    const o = await organizer();
+    await AdminProfile.updateOne(
+      { _id: o.profile._id },
+      { $push: { paymentMethods: { provider: "CBE", accountNumber: "1000123457441", receiverName: "Selam Tadesse" } } },
+    );
+    const verifyCbe = async () => ({
+      receipt: { transactionStatus: "Completed", creditedPartyName: "Selam Tadesse", receiverAccount: "1****7441", settledAmount: 500, receiptNo: "C1", paymentDate: new Date().toISOString() },
+    });
+    const input = "https://mbreciept.cbe.com.et/abc123XYZ";
+    const args = { staffUserId: o.staff, ticketId: o.tier._id, receiptInput: input };
+    const sale = await sellAtDoor(args, { verifyCbe });
+    const saved = await UserTicketModel.findOne({ orderNo: sale.orderNo }).lean();
+    assert.equal(saved.referenceId, "CBE-C1");
+    assert.equal(saved.paidTo.provider, "CBE");
+    assert.equal(await code(sellAtDoor(args, { verifyCbe })), "RECEIPT_ALREADY_USED");
+  });
+
+  test("a CBE receipt is refused when the organizer has no CBE account", async () => {
+    const o = await organizer();
+    assert.equal(await code(sell(o, stub(), "https://mbreciept.cbe.com.et/abc123XYZ")), "NO_ACCOUNT");
+  });
+
   test("a payment to someone else is refused", async () => {
     const o = await organizer();
     assert.equal(await code(sell(o, stub({ creditedPartyName: "Other Person" }))), "WRONG_RECEIVER");

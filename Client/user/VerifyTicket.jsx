@@ -17,6 +17,8 @@ import {
 import { useService } from "@/Context/ServiceContext";
 import toast from "react-hot-toast";
 import { useVerify } from "@/Context/api/userVerify";
+import { useCbeEnabled } from "@/lib/useCbeEnabled";
+import BankTabs from "@/components/BankTabs";
 import { useEffect } from "react";
 /* ── Ambient orb decoration ── */
 const Orb = ({ className }) => (
@@ -79,6 +81,9 @@ const VerifyTicket = () => {
     location.state || {};
 
   const [verifyLink, setVerifyLink] = useState("");
+  const cbeEnabled = useCbeEnabled();
+  const [bank, setBank] = useState(location.state?.bank || "Telebirr");
+  const isCbe = cbeEnabled && bank === "CBE";
 
   const [isLoading, setIsLoading] = useState(false);
   const [status, setStatus] = useState("idle"); // idle | success | error
@@ -110,7 +115,7 @@ const VerifyTicket = () => {
     setIsLoading(true);
     setErrorMsg("");
     verifyDate(
-      { userTicketId, receiptUrl: verifyLink },
+      { userTicketId, receiptUrl: verifyLink, bank: isCbe ? "cbe" : "telebirr" },
       {
         onSuccess: (data) => {
           setConfirmedTicket(data?.userTicket || null);
@@ -410,8 +415,9 @@ const VerifyTicket = () => {
             How to verify
           </p>
           <p className="text-[12px] leading-relaxed text-gray-300">
-            After paying with Telebirr, copy the confirmation URL sent via SMS
-            and paste it below to verify your ticket.
+            {isCbe
+              ? "After paying with CBE, open the transfer receipt, copy its link and paste it below to verify your ticket."
+              : "After paying with Telebirr, copy the confirmation URL sent via SMS and paste it below to verify your ticket."}
           </p>
         </motion.div>
 
@@ -422,14 +428,27 @@ const VerifyTicket = () => {
           transition={{ delay: 0.35 }}
           className="rounded-3xl border border-white/[0.08] bg-[#0e0f11] p-8 space-y-6 shadow-2xl"
         >
+          {cbeEnabled && (
+            <div className="space-y-2">
+              <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
+                How did you pay?
+              </p>
+              <BankTabs banks={["Telebirr", "CBE"]} value={bank} onChange={setBank} />
+            </div>
+          )}
+
           {/* Input field */}
           <div className="space-y-2">
             <label className="text-[10px] font-black uppercase tracking-widest text-gray-500">
-              Telebirr Url
+              {isCbe ? "CBE receipt link" : "Telebirr Url"}
             </label>
             <div className="relative">
               <input
-                placeholder="e.g. https://transactioninfo.ethiotelecom.et/receipt/XXXXX)"
+                placeholder={
+                  isCbe
+                    ? "Paste the link from your CBE receipt"
+                    : "e.g. https://transactioninfo.ethiotelecom.et/receipt/XXXXX"
+                }
                 value={verifyLink}
                 onChange={(e) => {
                   setVerifyLink(e.target.value);

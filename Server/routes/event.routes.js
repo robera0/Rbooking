@@ -10,6 +10,7 @@ import {
   getOrganizerStats,
   toggleOrganizerFollow,
 } from "../controllers/events.controller.js";
+import { isCbeEnabled } from "../service/verifyCbe.service.js";
 import { checkReferralCode } from "../controllers/referral.controller.js";
 import { authenticateTokenMiddleware } from "../middlewares/authenticateToken.js";
 import { requireRole } from "../middlewares/requireRole.js";
@@ -17,6 +18,10 @@ import { requireRole } from "../middlewares/requireRole.js";
 const eventRouter = express.Router();
 
 eventRouter.get("/events", getEvents);
+// Which banks besides Telebirr this server can verify.
+eventRouter.get("/payment-banks", (_req, res) =>
+  res.json({ success: true, cbe: isCbeEnabled() }),
+);
 eventRouter.get("/featuredEvents", featuredEvents);
 eventRouter.get("/events/:eventId", getEventById);
 // Public organizer profile card (name, avatar, events/followers counts).

@@ -1,7 +1,7 @@
 import { Event } from "../models/events.model.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
 
-export const getExpectedReceiver = async (userTicket) => {
+export const getExpectedReceiver = async (userTicket, provider = "Telebirr") => {
   const ticketTier = userTicket.ticketId; // must be populated with eventId
 
   if (!ticketTier || !ticketTier.eventId) {
@@ -23,12 +23,14 @@ export const getExpectedReceiver = async (userTicket) => {
   // An organizer can list several Telebirr numbers; a payment to any of
   // them is valid, so collect every receiver name, not just the first.
   const receiverNames = (adminProfile.paymentMethods || [])
-    .filter((pm) => pm.provider?.toLowerCase() === "telebirr" && pm.receiverName)
+    .filter(
+      (pm) => pm.provider?.toLowerCase() === provider.toLowerCase() && pm.receiverName,
+    )
     .map((pm) => pm.receiverName);
   if (receiverNames.length === 0) {
     return {
       status: 400,
-      message: "Organizer has no Telebirr payment method configured",
+      message: `Organizer has no ${provider} payment method configured`,
     };
   }
 
@@ -77,10 +79,14 @@ export const nameMatchesAny = (receiptName, expectedNames = []) =>
 // If more than one number matches (two numbers held under the same name),
 // the number cannot be known: accountNumber is null and the name is kept so
 // the order can still be reported as "unassigned".
-export const resolveReceiver = (receiptName, paymentMethods = []) => {
+export const resolveReceiver = (
+  receiptName,
+  paymentMethods = [],
+  provider = "Telebirr",
+) => {
   const matches = (paymentMethods || []).filter(
     (pm) =>
-      pm?.provider?.toLowerCase() === "telebirr" &&
+      pm?.provider?.toLowerCase() === provider.toLowerCase() &&
       pm.receiverName &&
       nameMatches(receiptName, pm.receiverName),
   );
@@ -88,7 +94,7 @@ export const resolveReceiver = (receiptName, paymentMethods = []) => {
 
   if (matches.length === 1) {
     return {
-      provider: "Telebirr",
+      provider,
       accountNumber: matches[0].accountNumber ?? null,
       receiverName: matches[0].receiverName,
     };
@@ -96,8 +102,19 @@ export const resolveReceiver = (receiptName, paymentMethods = []) => {
 
   const names = [...new Set(matches.map((pm) => pm.receiverName))];
   return {
-    provider: "Telebirr",
+    provider,
     accountNumber: null,
     receiverName: names.length === 1 ? names[0] : receiptName,
   };
+};
+
+// CBE masks the receiving account ("1****7441"), so compare the visible last
+// digits with the organizer's CBE accounts. True when there is nothing to
+// compare against.
+export const receiverAccountMatches = (masked, paymentMethods = []) => {
+  const tail = String(masked ?? "").match(/(\d{4,})\s*$/)?.[1];
+  if (!tail) return true;
+  return (paymentMethods || [])
+    .filter((pm) => pm?.provider?.toLowerCase() === "cbe")
+    .some((pm) => String(pm.accountNumber ?? "").replace(/\D/g, "").endsWith(tail));
 };

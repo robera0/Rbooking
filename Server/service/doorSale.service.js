@@ -10,7 +10,13 @@ import { cleanReceiptUrl } from "../utils/receiptUrl.js";
 import { receiptUrlFromTelebirrQr } from "../utils/telebirrQr.js";
 import { parseAmount } from "../utils/amount.js";
 import { adminOwnsEvent } from "../utils/adminOwnership.js";
-import { nameMatchesAny, resolveReceiver } from "./receiver.service.js";
+import {
+  nameMatchesAny,
+  receiverAccountMatches,
+  resolveReceiver,
+} from "./receiver.service.js";
+import verifyCbeReceipt from "./verifyCbe.service.js";
+import { cbeLink } from "../utils/cbeReceipt.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
 import verifyReceipt from "./verifyRecipt.service.js";
 
@@ -163,16 +169,20 @@ export async function doorSaleOptions(staffUserId, { allEvents = false } = {}) {
  */
 export async function sellAtDoor(
   { staffUserId, ticketId, receiptInput, allEvents = false },
-  { verify = verifyReceipt, now = Date.now() } = {},
+  { verify = verifyReceipt, verifyCbe = verifyCbeReceipt, now = Date.now() } = {},
 ) {
   // The QR on a receipt carries only the receipt number; a pasted link works too.
+  const cbeUrl = cbeLink(receiptInput);
+  const bank = cbeUrl ? "CBE" : "Telebirr";
   const receiptUrl =
-    receiptUrlFromTelebirrQr(receiptInput) ?? cleanReceiptUrl(receiptInput);
+    cbeUrl ??
+    receiptUrlFromTelebirrQr(receiptInput) ??
+    cleanReceiptUrl(receiptInput);
   if (!receiptUrl) {
     throw new DoorSaleError(
       400,
       "INVALID_LINK",
-      "Could not read that. Scan the QR at the bottom of the Telebirr receipt, or paste the receipt link.",
+      "Could not read that. Scan the QR on the receipt, or paste the receipt link.",
     );
   }
   if (!mongoose.isValidObjectId(ticketId)) {
@@ -193,13 +203,19 @@ export async function sellAtDoor(
   }
   const profile = await organizerProfileFor(event);
   const receiverNames = (profile?.paymentMethods || [])
-    .filter((pm) => pm.provider?.toLowerCase() === "telebirr" && pm.receiverName)
+    .filter((pm) => pm.provider === bank && pm.receiverName)
     .map((pm) => pm.receiverName);
   if (receiverNames.length === 0) {
-    throw new DoorSaleError(400, "NO_TELEBIRR", "No Telebirr number is set up for this organizer.");
+    throw new DoorSaleError(400, "NO_ACCOUNT", `No ${bank} account is set up for this organizer.`);
   }
 
-  const looked = await verify(receiptUrl);
+  const looked =
+    bank === "CBE"
+      ? await verifyCbe(receiptUrl, {
+          accountNumber: profile.paymentMethods.find((pm) => pm.provider === "CBE")
+            ?.accountNumber,
+        })
+      : await verify(receiptUrl);
   if (!looked || looked.error || !looked.receipt) {
     throw new DoorSaleError(
       400,
@@ -218,6 +234,14 @@ export async function sellAtDoor(
     throw new DoorSaleError(400, "NO_RECEIPT_NUMBER", "The receipt has no number.");
   }
 
+  if (
+    bank === "CBE" &&
+    !receiverAccountMatches(receipt.receiverAccount, profile.paymentMethods)
+  ) {
+    throw new DoorSaleError(400, "WRONG_RECEIVER", "This payment was not sent to this organizer.");
+  }
+  const referenceId = bank === "CBE" ? `CBE-${receipt.receiptNo}` : receipt.receiptNo;
+
   const age = receiptAge(receipt, now);
   if (age === "old") {
     throw new DoorSaleError(400, "RECEIPT_TOO_OLD", "This payment is more than a day old.");
@@ -233,8 +257,8 @@ export async function sellAtDoor(
   }
 
   if (
-    (await UserTicketModel.exists({ referenceId: receipt.receiptNo })) ||
-    (await AddonOrder.exists({ referenceId: receipt.receiptNo }))
+    (await UserTicketModel.exists({ referenceId })) ||
+    (await AddonOrder.exists({ referenceId }))
   ) {
     throw new DoorSaleError(400, "RECEIPT_ALREADY_USED", "This receipt has already been used.");
   }
@@ -255,7 +279,7 @@ export async function sellAtDoor(
       JSON.stringify({ userTicketId, token: orderNo }),
       { width: 600, margin: 2, color: { dark: "#000000", light: "#ffffff" } },
     );
-    const paidTo = resolveReceiver(receipt.creditedPartyName, profile.paymentMethods);
+    const paidTo = resolveReceiver(receipt.creditedPartyName, profile.paymentMethods, bank);
     const sale = await UserTicketModel.create({
       _id: userTicketId,
       userId: staffUserId,
@@ -268,7 +292,7 @@ export async function sellAtDoor(
       status: "paid",
       qrCode,
       receiptUrl,
-      referenceId: receipt.receiptNo,
+      referenceId,
       ...(paidTo ? { paidTo } : {}),
       channel: "door",
       soldBy: staffUserId,

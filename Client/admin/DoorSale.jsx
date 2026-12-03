@@ -99,7 +99,7 @@ export default function DoorSale({ apiBase = ORGANIZER_DOOR_SALE }) {
       <div className="space-y-1 border-b border-white/[0.04] pb-5">
         <h1 className="text-2xl font-bold">Door Sale</h1>
         <p className="text-sm text-gray-500">
-          The buyer pays the organizer's Telebirr number and shows the receipt. Scan its QR to let them in.
+          The buyer pays the organizer's Telebirr or CBE account and shows the receipt. Scan its QR to let them in.
         </p>
       </div>
 
@@ -155,7 +155,7 @@ export default function DoorSale({ apiBase = ORGANIZER_DOOR_SALE }) {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A00] py-3.5 text-sm font-bold text-black disabled:opacity-50"
             >
               {sell.isPending ? <Loader2 className="animate-spin" size={16} /> : <Camera size={16} />}
-              Scan Telebirr receipt QR
+              Scan receipt QR
             </button>
           )}
 
