@@ -102,23 +102,36 @@ async function organizerProfileFor(event) {
   );
 }
 
-/** The organizer's published events with the tiers that can be sold at the door. */
-export async function doorSaleOptions(staffUserId) {
-  const profile = await AdminProfile.findOne({ userId: staffUserId })
-    .select("_id")
-    .lean();
-  const adminIds = [String(staffUserId), profile ? String(profile._id) : null]
-    .filter(Boolean)
-    .map((id) => new mongoose.Types.ObjectId(id));
-  const events = await Event.find({
-    adminId: { $in: adminIds },
-    deletedAt: null,
-    status: "published",
-  })
-    .select("name dates")
+/**
+ * Published events with the tiers that can be sold at the door: the
+ * organizer's own, or every organizer's for the super admin.
+ */
+export async function doorSaleOptions(staffUserId, { allEvents = false } = {}) {
+  const filter = { deletedAt: null, status: "published" };
+  if (!allEvents) {
+    const profile = await AdminProfile.findOne({ userId: staffUserId })
+      .select("_id")
+      .lean();
+    filter.adminId = {
+      $in: [String(staffUserId), profile ? String(profile._id) : null]
+        .filter(Boolean)
+        .map((id) => new mongoose.Types.ObjectId(id)),
+    };
+  }
+  const events = await Event.find(filter)
+    .select("name dates adminId")
     .sort({ "dates.start.dateTime": -1 })
-    .limit(30)
+    .limit(allEvents ? 100 : 30)
     .lean();
+  // The super admin needs to tell apart events from different organizers.
+  const organizers = allEvents
+    ? await AdminProfile.find({ _id: { $in: events.map((e) => e.adminId) } })
+        .select("organizationName")
+        .lean()
+    : [];
+  const organizerName = new Map(
+    organizers.map((o) => [String(o._id), o.organizationName]),
+  );
   const tiers = await TicketModel.find({
     eventId: { $in: events.map((e) => e._id) },
     isActive: { $ne: false },
@@ -130,6 +143,7 @@ export async function doorSaleOptions(staffUserId) {
     .map((event) => ({
       _id: event._id,
       name: event.name,
+      ...(allEvents && { organizer: organizerName.get(String(event.adminId)) ?? null }),
       startsAt: event.dates?.start?.dateTime ?? null,
       tiers: tiers
         .filter((t) => String(t.eventId) === String(event._id))
@@ -148,7 +162,7 @@ export async function doorSaleOptions(staffUserId) {
  * `verify` is injectable so tests do not call the real receipt service.
  */
 export async function sellAtDoor(
-  { staffUserId, ticketId, receiptInput },
+  { staffUserId, ticketId, receiptInput, allEvents = false },
   { verify = verifyReceipt, now = Date.now() } = {},
 ) {
   // The QR on a receipt carries only the receipt number; a pasted link works too.
@@ -170,7 +184,11 @@ export async function sellAtDoor(
     throw new DoorSaleError(404, "TICKET_NOT_FOUND", "That ticket type is not on sale.");
   }
   const event = await Event.findById(tier.eventId).lean();
-  if (!event || event.deletedAt || !(await adminOwnsEvent(staffUserId, event))) {
+  // The super admin may sell for any organizer's event. The payment must
+  // still have gone to that organizer's own Telebirr number.
+  const allowed =
+    event && !event.deletedAt && (allEvents || (await adminOwnsEvent(staffUserId, event)));
+  if (!allowed) {
     throw new DoorSaleError(403, "NOT_YOUR_EVENT", "This event belongs to another organizer.");
   }
   const profile = await organizerProfileFor(event);

@@ -45,6 +45,11 @@ import {
   verifyOrganizer,
 } from "../controllers/superAdminActions.controller.js";
 
+import {
+  getSuperDoorSaleOptions,
+  createSuperDoorSale,
+} from "../controllers/doorSale.controller.js";
+
 const SuperAdminRouter = express.Router();
 
 // Everything here exposes platform-wide data, so only super admins get in.
@@ -92,6 +97,10 @@ SuperAdminRouter.patch("/settings/addons", updateAddonSettings);
 SuperAdminRouter.get("/addon-orders", listAddonOrders);
 SuperAdminRouter.get("/addon-orders/:orderId", getAddonOrder);
 SuperAdminRouter.patch("/addon-orders/:orderId/status", updateAddonOrderStatus);
+
+// Door sale for any organizer's event.
+SuperAdminRouter.get("/door-sale/options", getSuperDoorSaleOptions);
+SuperAdminRouter.post("/door-sale", createSuperDoorSale);
 
 // Legacy endpoints kept for the existing scanner / super-admin module.
 SuperAdminRouter.get("/all_events", getEvents);

@@ -194,6 +194,33 @@ describe("door sale (database)", () => {
     assert.equal(err, "NOT_YOUR_EVENT");
   });
 
+  test("the super admin can sell for any organizer, paid to that organizer", async () => {
+    const o = await organizer();
+    const superUser = oid();
+    const sale = await sellAtDoor(
+      { staffUserId: superUser, ticketId: o.tier._id, receiptInput: "https://x.et/r/1", allEvents: true },
+      { verify: stub() },
+    );
+    assert.equal(sale.quantity, 2);
+    const saved = await UserTicketModel.findOne({ orderNo: sale.orderNo }).lean();
+    assert.equal(String(saved.soldBy), String(superUser));
+    const wrong = await code(
+      sellAtDoor(
+        { staffUserId: superUser, ticketId: o.tier._id, receiptInput: "https://x.et/r/2", allEvents: true },
+        { verify: stub({ creditedPartyName: "Somebody Else" }) },
+      ),
+    );
+    assert.equal(wrong, "WRONG_RECEIVER");
+  });
+
+  test("super admin options cover every organizer and name them", async () => {
+    await organizer();
+    await organizer();
+    const events = await doorSaleOptions(oid(), { allEvents: true });
+    assert.equal(events.length, 2);
+    assert.equal(events[0].organizer, "Org");
+  });
+
   test("options list only the organizer's published events with paid tiers", async () => {
     const a = await organizer();
     await organizer();

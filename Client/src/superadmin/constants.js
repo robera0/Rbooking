@@ -38,6 +38,11 @@ export const TABS = [
     hint: "Validate tickets for any event",
   },
   {
+    key: "door",
+    label: "Door Sale",
+    hint: "Sell at the gate from a Telebirr receipt",
+  },
+  {
     key: "users",
     label: "Users",
     hint: "Everyone on the platform",

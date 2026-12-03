@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import toast from "react-hot-toast";
 import {
+  Banknote,
   CalendarDays,
   ChevronDown,
   Clock3,
@@ -32,6 +33,7 @@ import RevenuePage from "./pages/RevenuePage";
 import ScannerPage from "./pages/ScannerPage";
 import UsersPage from "./pages/UsersPage";
 import AddonsPage from "./pages/AddonsPage";
+import DoorSalePage from "./pages/DoorSalePage";
 
 const TAB_ICONS = {
   events: CalendarDays,
@@ -39,6 +41,7 @@ const TAB_ICONS = {
   scanner: ScanLine,
   users: Users,
   addons: Package,
+  door: Banknote,
 };
 
 const PAGE_BY_TAB = {
@@ -47,6 +50,7 @@ const PAGE_BY_TAB = {
   scanner: ScannerPage,
   users: UsersPage,
   addons: AddonsPage,
+  door: DoorSalePage,
 };
 
 export default function SuperAdminLayout() {

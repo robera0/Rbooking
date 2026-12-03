@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import { Camera, CheckCircle, Loader2, XCircle } from "lucide-react";
-import { useDoorSale, useDoorSaleOptions } from "./api/doorSale.api";
+import {
+  ORGANIZER_DOOR_SALE,
+  useDoorSale,
+  useDoorSaleOptions,
+} from "./api/doorSale.api";
 
 const READER_ID = "door-receipt-reader";
 const money = (n) => `${Number(n || 0).toLocaleString()} Birr`;
@@ -9,9 +13,9 @@ const money = (n) => `${Number(n || 0).toLocaleString()} Birr`;
 // Sell tickets at the gate: the buyer pays the organizer's Telebirr number
 // and shows the receipt; scanning its QR (or pasting the link) checks the
 // payment and lets them in. No account needed.
-export default function DoorSale() {
-  const { data: events, isPending } = useDoorSaleOptions();
-  const sell = useDoorSale();
+export default function DoorSale({ apiBase = ORGANIZER_DOOR_SALE }) {
+  const { data: events, isPending, isError } = useDoorSaleOptions(apiBase);
+  const sell = useDoorSale(apiBase);
   const [eventId, setEventId] = useState("");
   const [ticketId, setTicketId] = useState("");
   const [pasted, setPasted] = useState("");
@@ -95,12 +99,13 @@ export default function DoorSale() {
       <div className="space-y-1 border-b border-white/[0.04] pb-5">
         <h1 className="text-2xl font-bold">Door Sale</h1>
         <p className="text-sm text-gray-500">
-          The buyer pays your Telebirr number and shows the receipt. Scan its QR to let them in.
+          The buyer pays the organizer's Telebirr number and shows the receipt. Scan its QR to let them in.
         </p>
       </div>
 
       {isPending && <p className="text-sm text-gray-500">Loading...</p>}
-      {!isPending && (events || []).length === 0 && (
+      {isError && <p className="text-sm text-red-300">Could not load events. Reload the page.</p>}
+      {!isPending && !isError && (events || []).length === 0 && (
         <p className="rounded-2xl border border-white/10 p-5 text-sm text-gray-400">
           No published events with paid tickets to sell.
         </p>
@@ -119,7 +124,9 @@ export default function DoorSale() {
               }}
             >
               {events.map((e) => (
-                <option key={e._id} value={e._id}>{e.name}</option>
+                <option key={e._id} value={e._id}>
+                  {e.organizer ? `${e.name} · ${e.organizer}` : e.name}
+                </option>
               ))}
             </select>
           </label>
