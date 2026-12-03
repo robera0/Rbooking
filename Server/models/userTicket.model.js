@@ -115,6 +115,19 @@ const UserTicketSchema = new mongoose.Schema(
     commissionRate: { type: Number, default: null },
     commissionAmount: { type: Number, default: null },
 
+    // People who entered one by one with their own seat QR.
+    seatCheckIns: {
+      type: [
+        {
+          _id: false,
+          seat: { type: Number, required: true },
+          at: Date,
+          by: { type: mongoose.Schema.Types.ObjectId },
+        },
+      ],
+      default: undefined,
+    },
+
     checked: {
       checkedIn: { type: Boolean, default: false },
       checkedInAt: { type: Date, default: null },

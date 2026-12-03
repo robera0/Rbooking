@@ -633,6 +633,7 @@ export async function undoOrderCheckIn(req, orderId, { reason } = {}) {
         "checked.checkedInAt": null,
         "checked.checkedInBy": null,
       },
+      $unset: { seatCheckIns: "" },
     },
     { new: true },
   );

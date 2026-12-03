@@ -39,6 +39,11 @@ import {
 import { recordAudit } from "../service/audit.service.js";
 import { AddonOrder } from "../models/addonOrder.model.js";
 import { resolveReferral } from "../service/referral.service.js";
+import {
+  checkInSeat,
+  parseSeatToken,
+  seatQrs,
+} from "../service/ticketSeats.service.js";
 
 export const purchaseTicket = async (req, res) => {
   if (!req.user) return res.status(401).json({ message: "Unauthorized" });
@@ -289,6 +294,21 @@ export const getTicketsInfo = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+// One QR per person, for the buyer of an order with more than one ticket.
+export const getTicketSeats = catchAsync(async (req, res) => {
+  const { ticketId } = req.params;
+  const order = mongoose.isValidObjectId(ticketId)
+    ? await UserTicketModel.findById(ticketId)
+    : null;
+  if (!order || String(order.userId) !== String(req.user.id)) {
+    return res.status(404).json({ success: false, message: "Ticket not found" });
+  }
+  if (order.status !== "paid" || !order.isVerified || order.quantity < 2) {
+    return res.json({ success: true, seats: [] });
+  }
+  return res.json({ success: true, seats: await seatQrs(order) });
+});
 
 export const updateTicketStatus = async (req, res) => {
   try {
@@ -672,7 +692,11 @@ export const scanTicket = catchAsync(async (req, res, next) => {
   // permanently lock those out of check-in.)
   // An organizer may only check in tickets for their own events. Looked up
   // first so a ticket for someone else's event is never marked as used.
-  const scanned = await UserTicketModel.findOne({ orderNo: token })
+  // A seat QR admits one person from an order; the order QR admits the rest.
+  const seatScan = parseSeatToken(token);
+  const scanned = await UserTicketModel.findOne({
+    orderNo: seatScan?.orderNo ?? token,
+  })
     .select("ticketId")
     .populate({ path: "ticketId", select: "eventId" })
     .lean();
@@ -686,6 +710,32 @@ export const scanTicket = catchAsync(async (req, res, next) => {
         message: "This ticket is for another organizer's event",
       });
     }
+  }
+
+  if (seatScan) {
+    const { result, order } = await checkInSeat(seatScan, scannerUserId);
+    if (result === "not_found") {
+      return res
+        .status(404)
+        .json({ success: false, message: "Ticket not found" });
+    }
+    if (result === "used") {
+      return res
+        .status(409)
+        .json({ success: false, message: "Ticket already scanned" });
+    }
+    if (result !== "ok") {
+      return res.status(403).json({
+        success: false,
+        message: `Ticket cannot be checked in (status: ${order.status}, verified: ${order.isVerified})`,
+      });
+    }
+    await order.populate({ path: "ticketId", select: "name" });
+    return res.status(200).json({
+      success: true,
+      message: `Admit 1 person (${order.seatCheckIns.length} of ${order.quantity} in)`,
+      userTicket: { ...order.toObject(), quantity: 1 },
+    });
   }
 
   const userTicket = await UserTicketModel.findOneAndUpdate(
@@ -771,7 +821,17 @@ export const scanTicket = catchAsync(async (req, res, next) => {
       message: `Ticket cannot be checked in (status: ${existing.status}, verified: ${existing.isVerified})`,
     });
   }
-  return res
-    .status(200)
-    .json({ success: true, message: "Checked in", userTicket });
+  // Some of the group may already be inside on their own seat QRs.
+  const admit = userTicket.quantity - (userTicket.seatCheckIns?.length ?? 0);
+  // The usual answer is unchanged; only a partly-entered group says more.
+  if (admit === userTicket.quantity) {
+    return res
+      .status(200)
+      .json({ success: true, message: "Checked in", userTicket });
+  }
+  return res.status(200).json({
+    success: true,
+    message: `Admit ${admit} only (the others are already in)`,
+    userTicket: { ...userTicket.toObject(), quantity: admit },
+  });
 });

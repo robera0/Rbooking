@@ -468,12 +468,24 @@ const TicketHome = () => {
                           {tier?.name || tier?.type || "General admission"}
                         </p>
                       </div>
-                      <p className="shrink-0 text-lg font-bold text-white">
-                        {price}
-                        <span className="ml-1 text-[10px] font-medium text-gray-400">
-                          {currency}
-                        </span>
-                      </p>
+                      <div className="shrink-0 text-right">
+                        {ticket?.quantity > 1 && (
+                          <p className="text-[11px] text-gray-400">
+                            <span className="mr-1.5 rounded-md bg-[#FF7A00] px-1.5 py-0.5 font-bold text-black">
+                              ×{ticket.quantity}
+                            </span>
+                            {ticket.quantity} × {price}
+                          </p>
+                        )}
+                        <p className="text-lg font-bold text-white">
+                          {ticket?.quantity > 1
+                            ? Number(ticket.totalAmount ?? 0).toLocaleString()
+                            : price}
+                          <span className="ml-1 text-[10px] font-medium text-gray-400">
+                            {currency}
+                          </span>
+                        </p>
+                      </div>
                     </div>
                   </div>
 

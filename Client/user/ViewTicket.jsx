@@ -19,6 +19,7 @@ import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import PostponedBanner from "./components/PostponedBanner";
 import { isDateTbd } from "@/lib/postponed";
 import { useQrWithLogo } from "@/lib/useQrWithLogo";
+import GroupEntry from "./components/GroupEntry";
 
 /* ─── design tokens ─── */
 const SURFACE = "bg-[#111214]";
@@ -248,6 +249,24 @@ const ViewTicket = () => {
                       "TBA"
                     }
                   />
+                  {ticketsinfo?.ticket?.quantity > 1 && (
+                    <>
+                      <Detail
+                        icon={Tag}
+                        label="Quantity"
+                        value={`×${ticketsinfo.ticket.quantity}`}
+                      />
+                      <Detail
+                        icon={Tag}
+                        label="Total paid"
+                        value={
+                          ticketsinfo.ticket.totalAmount
+                            ? `${Number(ticketsinfo.ticket.totalAmount).toLocaleString()} ETB`
+                            : "Free"
+                        }
+                      />
+                    </>
+                  )}
                   <Detail icon={Hash} label="Order #" value={orderNo || "—"} />
                   <Detail
                     icon={Tag}
@@ -292,6 +311,13 @@ const ViewTicket = () => {
               <div className="flex flex-col md:w-72 bg-[#0f1011] shrink-0 order-1 md:order-none">
                 {/* QR section */}
                 <div className="px-6 py-6 flex flex-col items-center justify-center flex-1 gap-4">
+                  <GroupEntry
+                    quantity={ticketsinfo?.ticket?.quantity ?? 1}
+                    status={ticketsinfo?.ticket?.status}
+                    ticketId={ticketId}
+                    orderNo={orderNo}
+                  >
+                  <div className="flex flex-col items-center gap-4">
                   <div className="p-3 md:p-6 rounded-2xl bg-white inline-block shadow-lg">
                     <img
                       src={qrSrc || "/qr-code.png"}
@@ -315,6 +341,8 @@ const ViewTicket = () => {
                     <Download size={12} />
                     Download QR Code
                   </button>
+                  </div>
+                  </GroupEntry>
                 </div>
 
                 {/* ── footer ── */}

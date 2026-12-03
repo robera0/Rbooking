@@ -4,6 +4,7 @@ import { Event } from "../models/events.model.js";
 import { TicketModel } from "../models/ticket.model.js";
 import { UserModel } from "../models/user.model.js";
 import { ProfileModel } from "../models/profile.model.js";
+import { checkInSeat, parseSeatToken } from "./ticketSeats.service.js";
 
 // An AppError so the shared error handler turns it into the right HTTP status.
 export class ScanError extends AppError {
@@ -52,7 +53,8 @@ export async function scanAnyTicket(token, scannerId, eventId = null) {
   if (typeof token !== "string" || token.trim() === "") {
     throw new ScanError(400, "Invalid QR code.");
   }
-  const orderNo = token.trim();
+  const seatScan = parseSeatToken(token);
+  const orderNo = seatScan?.orderNo ?? token.trim();
 
   if (eventId) {
     const scoped = await UserTicketModel.findOne({ orderNo })
@@ -64,6 +66,24 @@ export async function scanAnyTicket(token, scannerId, eventId = null) {
     ) {
       throw new ScanError(403, "Ticket belongs to a different event.");
     }
+  }
+
+  if (seatScan) {
+    const { result, order } = await checkInSeat(seatScan, scannerId);
+    if (result === "not_found") throw new ScanError(404, "Ticket not found.");
+    if (result === "not_valid") {
+      throw new ScanError(403, `Ticket cannot be checked in (status: ${order.status}).`);
+    }
+    const answer = await describe(
+      order,
+      result === "ok" ? "checked_in" : "already_scanned",
+    );
+    const seatAt = order.seatCheckIns?.find((s) => s.seat === seatScan.seat)?.at;
+    return {
+      ...answer,
+      scannedAt: seatAt ?? answer.scannedAt,
+      ticket: { ...answer.ticket, quantity: 1 },
+    };
   }
 
   const checkedIn = await UserTicketModel.findOneAndUpdate(

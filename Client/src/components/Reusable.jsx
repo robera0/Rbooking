@@ -353,7 +353,19 @@ export default function CheckoutModal({
                 Price
               </label>
               <div className="w-full bg-white/[0.01] border border-white/5 rounded-2xl px-5 py-4 font-black italic text-gray-400">
-                {isFree ? "Free" : `${amount} ETB`}
+                {isFree
+                  ? "Free"
+                  : quantity > 1
+                    ? `${totalAmount.toLocaleString()} ETB`
+                    : `${amount} ETB`}
+                {quantity > 1 && (
+                  <span className="mt-1 block text-[11px] font-bold not-italic text-gray-500">
+                    <span className="mr-1.5 rounded-md bg-[#FF7A00] px-1.5 py-0.5 text-black">
+                      ×{quantity}
+                    </span>
+                    {isFree ? "tickets" : `${amount} ETB each`}
+                  </span>
+                )}
               </div>
             </div>
           </div>

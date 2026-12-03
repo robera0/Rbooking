@@ -6,6 +6,7 @@ import {
   purchaseTicket,
   verifyTicket,
   scanTicket,
+  getTicketSeats,
 } from "../controllers/ticket.controller.js";
 
 import { authenticateTokenMiddleware } from "../middlewares/authenticateToken.js";
@@ -18,6 +19,12 @@ ticketRouter.get(
   "/tickets_home/:ticketId",
   authenticateTokenMiddleware,
   getTicketsInfo,
+);
+
+ticketRouter.get(
+  "/tickets_home/:ticketId/seats",
+  authenticateTokenMiddleware,
+  getTicketSeats,
 );
 
 ticketRouter.post(
