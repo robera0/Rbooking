@@ -7,6 +7,7 @@ import { UserTicketModel } from "../models/userTicket.model.js";
 import Transaction from "../models/transaction.model.js";
 import { AddonOrder } from "../models/addonOrder.model.js";
 import { cleanReceiptUrl } from "../utils/receiptUrl.js";
+import { receiptUrlFromTelebirrQr } from "../utils/telebirrQr.js";
 import { parseAmount } from "../utils/amount.js";
 import { adminOwnsEvent } from "../utils/adminOwnership.js";
 import { nameMatchesAny, resolveReceiver } from "./receiver.service.js";
@@ -150,12 +151,14 @@ export async function sellAtDoor(
   { staffUserId, ticketId, receiptInput },
   { verify = verifyReceipt, now = Date.now() } = {},
 ) {
-  const receiptUrl = cleanReceiptUrl(receiptInput);
+  // The QR on a receipt carries only the receipt number; a pasted link works too.
+  const receiptUrl =
+    receiptUrlFromTelebirrQr(receiptInput) ?? cleanReceiptUrl(receiptInput);
   if (!receiptUrl) {
     throw new DoorSaleError(
       400,
       "INVALID_LINK",
-      "That is not a receipt link. Scan the QR on the Telebirr receipt.",
+      "Could not read that. Scan the QR at the bottom of the Telebirr receipt, or paste the receipt link.",
     );
   }
   if (!mongoose.isValidObjectId(ticketId)) {

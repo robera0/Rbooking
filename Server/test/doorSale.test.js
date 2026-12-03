@@ -117,6 +117,17 @@ describe("door sale (database)", () => {
     assert.equal((await TicketModel.findById(o.tier._id)).availableQuantity, 48);
   });
 
+  test("scanning the real receipt QR looks up that receipt's page", async () => {
+    const o = await organizer();
+    let asked;
+    const verify = async (url) => {
+      asked = url;
+      return stub()();
+    };
+    await sell(o, verify, "ODAxODAwMDIwNjAxMDI5MTAyMDEzMTgxMjQwMDBBNDQ0YzMzMzgzMjM2NTk1NzMzNDc2MzA0NkI1MA==");
+    assert.equal(asked, "https://transactioninfo.ethiotelecom.et/receipt/DL3826YW3G");
+  });
+
   test("the same receipt cannot be used twice", async () => {
     const o = await organizer();
     const verify = stub({ receiptNo: "SAME" });
