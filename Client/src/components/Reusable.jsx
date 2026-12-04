@@ -37,6 +37,8 @@ import { normalizeEthiopianPhone } from "@/lib/phone";
 import { signOut } from "@/lib/logout";
 import { useCbeEnabled } from "@/lib/useCbeEnabled";
 import BankTabs from "./BankTabs";
+import GuestDetails, { GuestSummary } from "./GuestDetails";
+import { firstGuestProblem, formIsOn } from "@/lib/registrationForm";
 import { createPortal } from "react-dom";
 import { Skeleton } from "boneyard-js/react";
 import { eventService } from "@/Context/ApiEvent";
@@ -121,8 +123,15 @@ export default function CheckoutModal({
   eventId,
   ticketId,
   paymentMethods = [],
+  registrationForm,
 }) {
   const [phone, setPhone] = useState("");
+  // Events with a form collect one set of answers per ticket before payment.
+  const needsForm = formIsOn(registrationForm);
+  const formFields = needsForm ? registrationForm.fields : [];
+  const [guests, setGuests] = useState([]);
+  const [detailsDone, setDetailsDone] = useState(false);
+  const [guestProblem, setGuestProblem] = useState(null);
   const cbeEnabled = useCbeEnabled();
   const [chosenBank, setChosenBank] = useState("");
   const usable = (paymentMethods || []).filter(
@@ -171,7 +180,23 @@ export default function CheckoutModal({
     }
   };
 
+  const continueToPayment = () => {
+    const problem = firstGuestProblem(formFields, guests, quantity);
+    setGuestProblem(problem);
+    if (problem) {
+      document.getElementById(`guest-${problem.person - 1}-${problem.fieldId}`)?.scrollIntoView({ block: "center" });
+      return;
+    }
+    setDetailsDone(true);
+  };
+
   const handleConfirmAndPay = async () => {
+    // The number of tickets may have changed since the details were filled in.
+    if (needsForm && firstGuestProblem(formFields, guests, quantity)) {
+      setDetailsDone(false);
+      setGuestProblem(firstGuestProblem(formFields, guests, quantity));
+      return;
+    }
     const validPhone = normalizeEthiopianPhone(phone);
     if (!validPhone) {
       const { default: toast } = await import("react-hot-toast");
@@ -187,6 +212,7 @@ export default function CheckoutModal({
       const res = await api.post(`/api/auth/ticket/${ticketId}/purchase`, {
         quantity,
         phone: validPhone,
+        ...(needsForm && { attendees: guests.slice(0, quantity) }),
         ...(referralCheck.state === "valid" && {
           referralCode: referralCode.trim().toUpperCase(),
         }),
@@ -308,6 +334,32 @@ export default function CheckoutModal({
           </button>
         </div>
 
+        {needsForm && !detailsDone ? (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-black">Guest details</p>
+              <label className="flex items-center gap-2 text-xs text-gray-400">
+                Tickets
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={quantityStr}
+                  onChange={(e) => /^[0-9]{0,2}$/.test(e.target.value) && setQuantityStr(e.target.value)}
+                  onBlur={() => setQuantityStr(String(quantity))}
+                  className="h-11 w-16 rounded-xl border border-white/10 bg-white/[0.03] text-center text-base font-bold outline-none focus:border-[#FF7A00]"
+                />
+              </label>
+            </div>
+            <GuestDetails fields={formFields} quantity={quantity} guests={guests} onChange={setGuests} problem={guestProblem} />
+            <button type="button" onClick={continueToPayment} className="w-full rounded-[1.2rem] bg-[#FF7A00] py-4 text-sm font-black uppercase text-black">
+              Continue
+            </button>
+          </div>
+        ) : (
+          <>
+        {needsForm && (
+          <GuestSummary fields={formFields} quantity={quantity} guests={guests} onEdit={() => setDetailsDone(false)} />
+        )}
         {/* Input Fields Container */}
         <div className="space-y-6 mb-10">
           {/* Phone Input */}
@@ -507,6 +559,8 @@ export default function CheckoutModal({
             )}
           </button>
         </div>
+          </>
+        )}
       </div>
     </div>,
     document.body,

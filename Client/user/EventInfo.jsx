@@ -1580,6 +1580,7 @@ const EventInfo = () => {
             eventId={eventId}
             ticketId={activeTicket?._id || ticketId}
             paymentMethods={event?.adminId?.paymentMethods || []}
+            registrationForm={event?.registrationForm}
           />
         )}
       </AnimatePresence>

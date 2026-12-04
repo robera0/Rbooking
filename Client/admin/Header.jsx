@@ -82,6 +82,7 @@ const Header = ({ onMenuToggle }) => {
         {/* Mobile hamburger */}
         <button
           onClick={onMenuToggle}
+          aria-label="Open menu"
           className="lg:hidden p-2 text-white hover:bg-white/10 rounded-full transition-colors"
         >
           <Menu size={24} />
@@ -98,6 +99,7 @@ const Header = ({ onMenuToggle }) => {
         <div className="relative flex flex-col justify-center items-center">
           <button
             onClick={() => setNotifDrop((prev) => !prev)}
+            aria-label="Notifications"
             className="relative p-2 text-gray-400 hover:text-white transition-colors group z-10"
           >
             <Bell
@@ -173,7 +175,7 @@ const Header = ({ onMenuToggle }) => {
 
         {/* Profile */}
         <div className="relative flex flex-col justify-center items-center">
-          <button
+          <button aria-label="Account menu"
             onClick={() => setDrop((prev) => !prev)}
             className="flex items-center space-x-2 sm:space-x-3 md:space-x-4 px-1.5 sm:px-2 md:px-3 py-1.5 rounded-full border border-transparent hover:border-white/[0.08] hover:bg-white/[0.02] transition-all z-10"
           >

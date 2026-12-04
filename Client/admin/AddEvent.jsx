@@ -15,6 +15,7 @@ import {
   ticketProblems,
 } from "@/lib/eventForm";
 import { spotifyFieldsFromLink } from "@/lib/spotify";
+import { EMPTY_FORM_SETTINGS, formProblem } from "@/lib/registrationForm";
 
 // Nothing is pre-filled: dates, venue and tickets start empty. The event type
 // defaults to a plain event.
@@ -44,6 +45,7 @@ const EMPTY_FORM = {
   showAvailability: false,
   spotifyLink: "",
   spotifyTitle: "",
+  registrationForm: EMPTY_FORM_SETTINGS,
 };
 
 const AUTOSAVE_MS = 3000;
@@ -83,6 +85,7 @@ const buildFormData = (data) => {
   body.append("spotifyType", data.spotifyType ?? "");
   body.append("spotifyId", data.spotifyId ?? "");
   body.append("spotifyTitle", data.spotifyTitle ?? "");
+  body.append("registrationForm", JSON.stringify(data.registrationForm ?? EMPTY_FORM_SETTINGS));
   if (data.familyFriendly !== undefined) body.append("familyFriendly", data.familyFriendly);
   if (data.durationDays !== undefined) body.append("durationDays", data.durationDays);
   if (data.stages) body.append("stages", JSON.stringify(data.stages));
@@ -125,6 +128,7 @@ const buildPayload = (form, status) => {
     // Only the parsed type + id are sent; an invalid link is dropped here too.
     ...spotifyFieldsFromLink(form.spotifyLink),
     spotifyTitle: form.spotifyTitle?.trim() || null,
+    registrationForm: form.registrationForm,
   };
   if (type === "concert") {
     payload.artist.supporting = form.supportingArtists;
@@ -299,6 +303,8 @@ const AddEvent = () => {
     const missing = checklist.find((c) => !c.ok);
     if (missing) return `Still needed: ${missing.label}`;
     if (endBeforeStart(form)) return "The end must be after the start";
+    const registrationProblem = formProblem(form.registrationForm);
+    if (registrationProblem) return registrationProblem;
     for (let i = 0; i < form.tickets.length; i += 1) {
       const first = Object.values(
         ticketProblems(form.tickets[i], form.tickets.filter((_, x) => x !== i)),

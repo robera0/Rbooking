@@ -58,6 +58,13 @@ const EventSales = () => {
       <div className="space-y-4 border-b border-white/[0.04] pb-6">
         <button
           type="button"
+          onClick={() => navigate(`/admin/events/${eventId}/responses`)}
+          className="float-right min-h-10 rounded-full border border-white/10 px-4 text-xs font-bold text-[#FF7A00]"
+        >
+          Form answers
+        </button>
+        <button
+          type="button"
           onClick={() => navigate("/admin/events")}
           className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-[#FF7A00]"
         >

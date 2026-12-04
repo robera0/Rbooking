@@ -5,6 +5,7 @@ import TicketList from "./TicketList";
 import MoreOptions, { ToggleRow } from "./MoreOptions";
 import CoverCard from "./CoverCard";
 import MusicField from "./MusicField";
+import RegistrationFormCard from "./RegistrationFormCard";
 
 const Card = ({ title, required, children }) => (
   <section className="rounded-3xl border border-white/[0.08] bg-[#1c1f22] p-6">
@@ -90,6 +91,13 @@ const EventForm = ({
             <div className="mt-4">
               <ToggleRow title="Show tickets left to buyers" hint="Buyers see how many tickets remain" checked={form.showAvailability} onChange={(v) => set({ showAvailability: v })} />
             </div>
+          </Card>
+
+          <Card title="Registration form">
+            <RegistrationFormCard
+              value={form.registrationForm}
+              onChange={(registrationForm) => set({ registrationForm })}
+            />
           </Card>
 
           <MoreOptions form={form} set={set} extra={moreExtra} />

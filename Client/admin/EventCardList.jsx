@@ -156,6 +156,7 @@ const EventCardList = ({ events, selected, onSelect, rowKey, loading }) => {
               <Menu
                 items={[
                   { label: "View sales", onClick: () => navigate(`/admin/events/${id}/sales`) },
+                  { label: "Form answers", onClick: () => navigate(`/admin/events/${id}/responses`) },
                   { label: "Get QR", onClick: () => navigate(`/admin/events/${id}/qr`) },
                   { label: "Invitation tickets", onClick: () => navigate(`/admin/events/${id}/invitation_qr`) },
                   ...(showExtras && canOrderExtras(ev)

@@ -33,6 +33,7 @@ import InvitationQR from "../admin/InvitationQr";
 import LoginPage from "../admin/LoginPage";
 import Marketing from "../admin/Marketing";
 import Referrals from "../admin/Referrals";
+import FormResponses from "../admin/FormResponses";
 import Report from "../admin/Report";
 import Payment from "../admin/Payment";
 import AdminAccount from "../admin/AdminAccount";
@@ -237,6 +238,14 @@ export const router = createBrowserRouter([
             element: (
               <PageWrapper>
                 <EventSales />
+              </PageWrapper>
+            ),
+          },
+          {
+            path: "events/:eventId/responses",
+            element: (
+              <PageWrapper>
+                <FormResponses />
               </PageWrapper>
             ),
           },

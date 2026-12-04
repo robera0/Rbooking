@@ -97,7 +97,7 @@ export const SearchInput = ({
 }) => {
   return (
     <div className={`relative ${w}`}>
-      <button
+      <button aria-label="Search"
         className={`absolute ${top} ${left} flex justify-center cursor-pointer`}
       >
         <Search
@@ -105,7 +105,7 @@ export const SearchInput = ({
           strokeWidth={2.5}
         />
       </button>
-      <input
+      <input aria-label={placeholder || "Search"}
         className={`w-full ${h} pl-12 md:pl-14 pr-6 bg-[var(--color-surface-elevated)] text-white font-bold text-xs md:text-sm rounded-[1.5rem] md:rounded-full border border-white/[0.06] focus:border-[#FF7A00]/50 outline-none transition-all placeholder:text-gray-600`}
         placeholder={placeholder}
         type="text"

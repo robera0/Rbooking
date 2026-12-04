@@ -17,6 +17,7 @@ import {
   ticketProblems,
 } from "@/lib/eventForm";
 import { spotifyFieldsFromLink } from "@/lib/spotify";
+import { EMPTY_FORM_SETTINGS, formProblem } from "@/lib/registrationForm";
 
 // An event can carry switched-off leftovers with the same name as a live
 // ticket (from old autosaves). Showing both would make every save fail with
@@ -82,6 +83,9 @@ const initialForm = (eventData) => {
         ? `https://open.spotify.com/${ev.spotifyType}/${ev.spotifyId}`
         : "",
     spotifyTitle: ev.spotifyTitle || "",
+    registrationForm: ev.registrationForm?.fields?.length
+      ? { enabled: Boolean(ev.registrationForm.enabled), fields: ev.registrationForm.fields }
+      : EMPTY_FORM_SETTINGS,
   };
 };
 
@@ -170,6 +174,7 @@ const EditEvent = () => {
       body.append("spotifyType", payload.spotifyType ?? "");
       body.append("spotifyId", payload.spotifyId ?? "");
       body.append("spotifyTitle", payload.spotifyTitle ?? "");
+      body.append("registrationForm", JSON.stringify(payload.registrationForm ?? EMPTY_FORM_SETTINGS));
       body.append("familyFriendly", payload.familyFriendly);
       body.append("invitation", payload.invitation === true);
       body.append("showAvailability", payload.showAvailability !== false);
@@ -200,6 +205,8 @@ const EditEvent = () => {
     if (!form.venueName.trim()) return "Add the venue";
     if (!dateTbd && !(form.startD && form.startT)) return "Pick a start date and time";
     if (endBeforeStart(form)) return "The end must be after the start";
+    const registrationProblem = formProblem(form.registrationForm);
+    if (registrationProblem) return registrationProblem;
     for (let i = 0; i < form.tickets.length; i += 1) {
       const others = form.tickets.filter((_, x) => x !== i);
       const p = ticketProblems(form.tickets[i], others);
@@ -259,6 +266,7 @@ const EditEvent = () => {
       showAvailability: form.showAvailability,
       ...spotifyFieldsFromLink(form.spotifyLink),
       spotifyTitle: form.spotifyTitle?.trim() || null,
+      registrationForm: form.registrationForm,
       ...(type === "festival" && { durationDays: Number(form.durationDays) || 0, stages: form.stages }),
     };
     if (publishStatus) payload.status = publishStatus;
