@@ -32,6 +32,7 @@ import {
   getDoorSaleOptions,
   createDoorSale,
 } from "../controllers/doorSale.controller.js";
+import { getFormResponses } from "../controllers/ticket.controller.js";
 import { authenticateTokenMiddleware } from "../middlewares/authenticateToken.js";
 import { requireRole } from "../middlewares/requireRole.js";
 const adminOnly = requireRole("admin");
@@ -39,6 +40,14 @@ const adminOnly = requireRole("admin");
 // get empty lists). Keep that working while still refusing everyone else.
 const adminArea = requireRole("admin", "club_owner");
 const adminRouter = express.Router();
+
+// Answers to an event's registration form.
+adminRouter.get(
+  "/events/:eventId/responses",
+  authenticateTokenMiddleware,
+  adminOnly,
+  getFormResponses,
+);
 
 // Selling tickets at the gate against a Telebirr receipt.
 adminRouter.get("/door-sale/options", authenticateTokenMiddleware, adminOnly, getDoorSaleOptions);
