@@ -1,3 +1,5 @@
+import { mailTransportOptions } from "./mailSettings.js";
+
 let transporter;
 
 // Created on first use so a missing mail setting cannot stop the server from
@@ -9,10 +11,7 @@ const getTransporter = async () => {
   if (!transporter) {
     // Loaded here, not at the top, so a server without the package still starts.
     const { default: nodemailer } = await import("nodemailer");
-    transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
-    });
+    transporter = nodemailer.createTransport(mailTransportOptions());
   }
   return transporter;
 };
