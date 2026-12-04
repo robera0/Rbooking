@@ -18,6 +18,7 @@ import {
 import verifyCbeReceipt from "./verifyCbe.service.js";
 import { cbeLink } from "../utils/cbeReceipt.js";
 import { eventHasEnded } from "../utils/eventEnded.js";
+import { paidIntoSwitchedOff } from "./paymentAccounts.service.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
 import verifyReceipt from "./verifyRecipt.service.js";
 
@@ -321,6 +322,12 @@ export async function sellAtDoor(
       payer: receipt.payerName ?? receipt.debitPartyName ?? null,
       paidAt: receiptTimestamp(receipt),
       timeKnown: age !== "unknown",
+      // Still accepted (the number may be on a poster), but staff are told.
+      accountOff: paidIntoSwitchedOff(
+        receipt.creditedPartyName,
+        profile.paymentMethods,
+        bank,
+      ),
     };
   } catch (error) {
     // Give the seats back when the sale could not be saved (also covers two

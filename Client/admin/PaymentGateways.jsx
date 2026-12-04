@@ -27,16 +27,25 @@ const PaymentGateways = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adminSettings, availablePaymentMethods]);
 
-  const togglePaymentMethod = (method) => {
-    const active = formData.activePaymentMethods || [];
-    if (active.includes(method)) {
-      setFormData({
-        ...formData,
-        activePaymentMethods: active.filter((m) => m !== method),
-      });
-    } else {
-      setFormData({ ...formData, activePaymentMethods: [...active, method] });
+  // Each account has its own switch: off hides it from new buyers.
+  const toggleAccount = (index) => {
+    const accounts = formData.paymentMethods || [];
+    const account = accounts[index];
+    const turningOff = account.isActive !== false;
+    if (
+      turningOff &&
+      !window.confirm(
+        "Stop showing this account to buyers? Payments already sent to it can still be verified. Press Save afterwards.",
+      )
+    ) {
+      return;
     }
+    setFormData({
+      ...formData,
+      paymentMethods: accounts.map((a, i) =>
+        i === index ? { ...a, isActive: !turningOff } : a,
+      ),
+    });
   };
 
   const updateMutation = useMutation({
@@ -76,7 +85,7 @@ const PaymentGateways = () => {
               </h2>
               <p className="text-sm text-[#e2bfb0] opacity-70 mt-1">
                 Manage the payment accounts that buyers will use to purchase
-                your tickets.
+                your tickets. Switch one off to hide it from new buyers.
               </p>
             </div>
           </div>
@@ -91,9 +100,7 @@ const PaymentGateways = () => {
           )}
 
           {(formData.paymentMethods || []).map((method, idx) => {
-            const isActive = (formData.activePaymentMethods || []).includes(
-              method.provider,
-            );
+            const isActive = method.isActive !== false;
             const isEditing = editingMethodIndex === idx;
             return (
               <div
@@ -156,7 +163,10 @@ const PaymentGateways = () => {
                 <div className="lg:mt-4 flex items-center gap-2 self-end lg:self-auto">
                   <button
                     type="button"
-                    onClick={() => togglePaymentMethod(method.provider)}
+                    onClick={() => toggleAccount(idx)}
+                    role="switch"
+                    aria-checked={isActive}
+                    aria-label="Show this account to buyers"
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent ${
                       isActive
                         ? "bg-[#FF7A00]"
@@ -164,8 +174,8 @@ const PaymentGateways = () => {
                     }`}
                     title={
                       isActive
-                        ? "Active — tap to disable"
-                        : "Disabled — tap to activate"
+                        ? "On: buyers can pay into this account"
+                        : "Off: hidden from buyers"
                     }
                   >
                     <span
@@ -235,14 +245,11 @@ const PaymentGateways = () => {
                 onClick={() => {
                   const newMethods = [
                     ...(formData.paymentMethods || []),
-                    { provider, accountNumber: "", receiverName: "" },
+                    { provider, accountNumber: "", receiverName: "", isActive: true },
                   ];
                   setFormData({
                     ...formData,
                     paymentMethods: newMethods,
-                    activePaymentMethods: [
-                      ...new Set([...(formData.activePaymentMethods || []), provider]),
-                    ],
                   });
                   setEditingMethodIndex(newMethods.length - 1);
                 }}

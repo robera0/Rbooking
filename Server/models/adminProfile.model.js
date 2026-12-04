@@ -62,6 +62,8 @@ const adminProfileSchema = new mongoose.Schema(
         },
         accountNumber: String,
         receiverName: String,
+        // Off = not shown to buyers. Older accounts have no value and are on.
+        isActive: { type: Boolean, default: true },
       },
     ],
 

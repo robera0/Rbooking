@@ -189,6 +189,11 @@ export default function DoorSale({ apiBase = ORGANIZER_DOOR_SALE }) {
             {outcome.sale.eventName} · Receipt {outcome.sale.receiptNo}
             {outcome.sale.paidAt && ` · paid ${new Date(outcome.sale.paidAt).toLocaleString()}`}
           </p>
+          {outcome.sale.accountOff && (
+            <p className="text-xs text-yellow-400">
+              This was paid to an account that is switched off. Take down any sign showing that number.
+            </p>
+          )}
           {!outcome.sale.timeKnown && (
             <p className="text-xs text-yellow-400">Payment time was not on the receipt, so its age was not checked.</p>
           )}

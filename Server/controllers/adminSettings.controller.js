@@ -1,3 +1,7 @@
+import {
+  hasPaidEventsOnSale,
+  hasPayableAccount,
+} from "../service/paymentAccounts.service.js";
 import catchAsync from "../errors/catchAsync.js";
 import { AdminSettingsModel } from "../models/adminSettings.model.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
@@ -73,6 +77,18 @@ export const updateAdminSettings = catchAsync(async (req, res) => {
         accountNumber: String(pm.accountNumber).replace(/\s/g, ""),
       }),
     }));
+
+    if (!hasPayableAccount(normalizedPaymentMethods)) {
+      const current = await AdminProfile.findOne({ userId: adminId })
+        .select("_id")
+        .lean();
+      if (await hasPaidEventsOnSale(adminId, current?._id)) {
+        return res.status(400).json({
+          message:
+            "Keep at least one payment account on while you have paid tickets on sale",
+        });
+      }
+    }
 
     const profile = await AdminProfile.findOneAndUpdate(
       { userId: adminId },

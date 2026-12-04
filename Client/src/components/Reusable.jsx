@@ -124,7 +124,8 @@ export default function CheckoutModal({
   const cbeEnabled = useCbeEnabled();
   const [chosenBank, setChosenBank] = useState("");
   const usable = (paymentMethods || []).filter(
-    (m) => m.provider !== "CBE" || cbeEnabled,
+    // Accounts switched off in Payment Settings are not offered to buyers.
+    (m) => m.isActive !== false && (m.provider !== "CBE" || cbeEnabled),
   );
   const banks = [...new Set(usable.map((m) => m.provider || "Telebirr"))];
   const bank = banks.includes(chosenBank) ? chosenBank : banks[0];
