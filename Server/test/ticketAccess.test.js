@@ -60,3 +60,13 @@ test("CBE accounts are labelled in the sales breakdown", () => {
   const all = withConfiguredNumbers([], [{ provider: "CBE", accountNumber: "1000" }, { provider: "Telebirr", accountNumber: "0911" }]);
   assert.deepEqual(all.map((r) => r.provider ?? "Telebirr").sort(), ["CBE", "Telebirr"]);
 });
+
+test("the ticket carries its venue name", async () => {
+  const event = await GenericEvent.create({ adminId: oid(), name: "V", status: "published", links: { venues: { name: "Alliance Hall" } } });
+  const tier = await TicketModel.create({ eventId: event._id, name: "R", price: 5, totalQuantity: 9, availableQuantity: 9 });
+  const buyer = oid();
+  const ticket = await UserTicketModel.create({ userId: buyer, ticketId: tier._id, orderNo: "ORD-venue", isVerified: true, quantity: 1, totalAmount: 5, status: "paid", qrCode: "x" });
+  const out = await read(ticket, { id: String(buyer), role: "user" });
+  const body = JSON.parse(JSON.stringify(out.body));
+  assert.equal(body.ticket.ticketId.eventId.links.venues.name, "Alliance Hall");
+});

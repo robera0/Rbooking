@@ -162,7 +162,7 @@ class TicketService {
       populate: {
         path: "eventId",
         model: "Event",
-        select: "name type locale dates pictures",
+        select: "name type locale dates pictures links",
       },
     });
   }
