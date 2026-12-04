@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   bundleFromHtml,
+  hasTypedInput,
   isStale,
   reloadIfStale,
   reloadedRecently,
@@ -75,4 +76,11 @@ test("network failures and bad responses are ignored", async () => {
 test("dev pages without a hashed script are left alone", async () => {
   const devDoc = { querySelectorAll: () => [{ getAttribute: () => "/src/main.jsx" }] };
   assert.equal(await reloadIfStale({ doc: devDoc, storage: memory(), fetcher: respond(html("index-NEW")), reload: () => assert.fail("no") }), false);
+});
+
+test("typed text blocks the automatic reload; empty fields and boxes do not", () => {
+  const page = (fields) => ({ querySelectorAll: () => fields });
+  assert.equal(hasTypedInput(page([{ type: "tel", value: "0911" }])), true);
+  assert.equal(hasTypedInput(page([{ type: "text", value: "  " }, { type: "checkbox", value: "on" }])), false);
+  assert.equal(hasTypedInput(page([])), false);
 });

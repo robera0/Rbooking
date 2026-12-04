@@ -39,6 +39,8 @@ class TicketService {
     return await UserTicketModel.find({
       userId,
       status: { $in: ["paid", "pending"] },
+      // Door sales are recorded under the seller; they are not their tickets.
+      channel: { $ne: "door" },
     })
       .sort({ createdAt: -1 })
       .populate({
@@ -88,13 +90,25 @@ class TicketService {
       {
         $addFields: {
           customerName: {
-            $trim: {
-              input: {
-                $ifNull: ["$profile.fullName", "$user.username", ""],
+            $cond: [
+              { $eq: ["$channel", "door"] },
+              "Door sale",
+              {
+                $trim: {
+                  input: {
+                    $ifNull: ["$profile.fullName", "$user.username", ""],
+                  },
+                },
               },
-            },
+            ],
           },
-          customerEmail: { $ifNull: ["$user.email", ""] },
+          customerEmail: {
+            $cond: [
+              { $eq: ["$channel", "door"] },
+              "",
+              { $ifNull: ["$user.email", ""] },
+            ],
+          },
         },
       },
       {

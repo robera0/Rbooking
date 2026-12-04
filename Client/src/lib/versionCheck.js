@@ -69,10 +69,24 @@ export async function reloadIfStale({
   }
 }
 
+/**
+ * True when a field holds typed text. Buyers leave to the Telebirr or bank app
+ * and come back; reloading then would wipe what they had filled in.
+ */
+export function hasTypedInput(doc = document) {
+  return [...doc.querySelectorAll("input, textarea")].some(
+    (field) =>
+      !["checkbox", "radio", "hidden", "button", "submit"].includes(field.type) &&
+      String(field.value ?? "").trim() !== "",
+  );
+}
+
 /** Check on page load and whenever the person comes back to the tab. */
 export function startVersionWatch() {
   reloadIfStale();
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") reloadIfStale();
+    if (document.visibilityState === "visible" && !hasTypedInput()) {
+      reloadIfStale();
+    }
   });
 }

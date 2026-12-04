@@ -130,6 +130,26 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
+// These call a receipt service on every request. Generous, because a venue
+// or a mobile network can put many people behind one address.
+const verifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+  message: { success: false, message: "Too many attempts, please wait a few minutes." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+const doorSaleLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 90,
+  message: { success: false, message: "Too many scans, please slow down." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.post("/api/auth/ticket/:userTicketId/verify", verifyLimiter);
+app.post("/api/auth/admin/door-sale", doorSaleLimiter);
+app.post("/api/auth/super_admin/door-sale", doorSaleLimiter);
+
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/super_admin/scan", scanLimiter);
 

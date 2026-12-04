@@ -83,6 +83,7 @@ const groupPaidByReceiver = async (tierIds) => {
         _id: {
           accountNumber: "$paidTo.accountNumber",
           receiverName: "$paidTo.receiverName",
+          provider: "$paidTo.provider",
           // Free orders have no receipt; keep them apart from older paid
           // orders that simply have no recorded number.
           free: { $eq: ["$totalAmount", 0] },
@@ -99,7 +100,11 @@ const groupPaidByReceiver = async (tierIds) => {
     orders: g.orders,
     paidTo:
       g._id.accountNumber || g._id.receiverName
-        ? { accountNumber: g._id.accountNumber ?? null, receiverName: g._id.receiverName ?? null }
+        ? {
+            accountNumber: g._id.accountNumber ?? null,
+            receiverName: g._id.receiverName ?? null,
+            ...(g._id.provider === "CBE" && { provider: "CBE" }),
+          }
         : undefined,
   }));
 };
@@ -223,6 +228,7 @@ const telebirrTarget = (row) => {
       kind: "number",
       accountNumber: paidTo.accountNumber,
       receiverName: paidTo.receiverName ?? null,
+      ...(paidTo.provider === "CBE" && { provider: "CBE" }),
     };
   }
   if (paidTo?.receiverName) {
@@ -275,7 +281,7 @@ export function withConfiguredNumbers(rows, paymentMethods = []) {
   const missing = (paymentMethods || [])
     .filter(
       (pm) =>
-        pm?.provider?.toLowerCase() === "telebirr" &&
+        ["telebirr", "cbe"].includes(pm?.provider?.toLowerCase()) &&
         pm.accountNumber &&
         !shown.has(pm.accountNumber),
     )
@@ -284,6 +290,7 @@ export function withConfiguredNumbers(rows, paymentMethods = []) {
       kind: "number",
       accountNumber: pm.accountNumber,
       receiverName: pm.receiverName ?? null,
+      ...(pm.provider === "CBE" && { provider: "CBE" }),
       tickets: 0,
       orders: 0,
       amount: 0,

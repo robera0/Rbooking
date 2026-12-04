@@ -13,7 +13,12 @@ const Name = ({ row }) => {
   if (row.kind === "number") {
     return (
       <>
-        <p className="font-bold text-white tabular-nums">{row.accountNumber}</p>
+        <p className="font-bold text-white tabular-nums">
+          {row.accountNumber}
+          <span className="ml-2 text-[10px] font-bold text-[#FF7A00]">
+            {row.provider || "Telebirr"}
+          </span>
+        </p>
         {row.receiverName && (
           <p className="text-[11px] text-gray-500">{row.receiverName}</p>
         )}
@@ -39,7 +44,7 @@ const Name = ({ row }) => {
 const TelebirrBreakdown = ({
   rows = [],
   isLoading = false,
-  title = "Received by Telebirr number",
+  title = "Received by account",
 }) => {
   const totals = rows.reduce(
     (sum, row) => ({
@@ -62,7 +67,7 @@ const TelebirrBreakdown = ({
         <table className="w-full min-w-[560px] text-sm text-left">
           <thead className="border-b border-white/[0.08]">
             <tr className="text-[10px] uppercase tracking-wider text-gray-400">
-              <th className="px-4 py-3 font-bold">Number</th>
+              <th className="px-4 py-3 font-bold">Account</th>
               <th className="px-4 py-3 font-bold text-right">Tickets</th>
               <th className="px-4 py-3 font-bold text-right">Orders</th>
               <th className="px-4 py-3 font-bold text-right">Total received</th>

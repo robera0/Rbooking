@@ -5,7 +5,13 @@ import path from "path";
 import netlify from "@netlify/vite-plugin";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), netlify({ edgeFunctions: { enabled: false } })],
+  // The Netlify plugin follows public/_redirects, which forwards /api to the
+  // LIVE backend. Only load it on Netlify, so local work stays local.
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(process.env.NETLIFY ? [netlify({ edgeFunctions: { enabled: false } })] : []),
+  ],
 
   optimizeDeps: {
     include: ["react", "react-dom"],

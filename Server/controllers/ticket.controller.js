@@ -249,6 +249,12 @@ export const getTickets = async (req, res) => {
   }
 };
 
+// A ticket carries its entry QR, so only its buyer (or a super admin) may
+// read it. "Not found" either way, so ids cannot be probed.
+const canReadTicket = (ticket, user) =>
+  user?.role === "super_admin" ||
+  String(ticket?.userId?._id ?? ticket?.userId) === String(user?.id);
+
 export const getTicketsInfo = async (req, res) => {
   try {
     const { ticketId } = req.params;
@@ -259,6 +265,9 @@ export const getTicketsInfo = async (req, res) => {
       const cachedTicket = JSON.parse(cachedRaw);
       // Cached before qrCode existed/was backfilled - don't serve it stale.
       if (cachedTicket.qrCode) {
+        if (!canReadTicket(cachedTicket, req.user)) {
+          return res.status(404).json({ message: "Ticket not found" });
+        }
         await safeRedis(() => redisClient.expire(cacheKey, 3600));
         return res.status(200).json({
           success: true,
@@ -269,7 +278,9 @@ export const getTicketsInfo = async (req, res) => {
     }
 
     let ticket = await TicketService.findById(ticketId);
-    if (!ticket) return res.status(404).json({ message: "Ticket not found" });
+    if (!ticket || !canReadTicket(ticket, req.user)) {
+      return res.status(404).json({ message: "Ticket not found" });
+    }
 
     // Backfill: tickets purchased before qrCode was added to the schema
     // never got one persisted, so generate it now.

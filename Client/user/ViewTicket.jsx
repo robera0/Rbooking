@@ -244,6 +244,7 @@ const ViewTicket = () => {
                     icon={MapPin}
                     label="Venue"
                     value={
+                      event?.links?.venues?.name ||
                       event?._embedded?.venues?.[0]?.name ||
                       ticketsinfo?.ticket?.ticketId?.eventId?.locale ||
                       "TBA"

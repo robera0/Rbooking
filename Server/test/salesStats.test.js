@@ -410,7 +410,7 @@ describe("withConfiguredNumbers", () => {
   test("leaves numbers that already have a row alone and ignores other providers", () => {
     const rows = withConfiguredNumbers(groupByTelebirr([paidRow(2, 600, A)]), [
       A,
-      { provider: "CBE", accountNumber: "1000", receiverName: "Z" },
+      { provider: "MPSA", accountNumber: "1000", receiverName: "Z" },
     ]);
     assert.equal(rows.length, 1);
   });
