@@ -63,7 +63,9 @@ export default (err, req, res, _next) => {
         if (error.code === 11000 && error.keyValue)
             error = handleDuplicateKeyError(error);
         sendDevError(error, res);
-    } else if (process.env.NODE_ENV === "production") {
+    } else {
+        // Production, or NODE_ENV not set: always answer, never leave the
+        // request hanging.
         let error = Object.create(
             // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
             Object.getPrototypeOf(err),

@@ -474,16 +474,20 @@ const TicketHome = () => {
                             <span className="mr-1.5 rounded-md bg-[#FF7A00] px-1.5 py-0.5 font-bold text-black">
                               ×{ticket.quantity}
                             </span>
-                            {ticket.quantity} × {price}
+                            {isFreeTicket ? "tickets" : `${ticket.quantity} × ${price}`}
                           </p>
                         )}
                         <p className="text-lg font-bold text-white">
-                          {ticket?.quantity > 1
-                            ? Number(ticket.totalAmount ?? 0).toLocaleString()
-                            : price}
-                          <span className="ml-1 text-[10px] font-medium text-gray-400">
-                            {currency}
-                          </span>
+                          {isFreeTicket
+                            ? "Free"
+                            : ticket?.quantity > 1
+                              ? Number(ticket.totalAmount ?? 0).toLocaleString()
+                              : price}
+                          {!isFreeTicket && (
+                            <span className="ml-1 text-[10px] font-medium text-gray-400">
+                              {currency}
+                            </span>
+                          )}
                         </p>
                       </div>
                     </div>

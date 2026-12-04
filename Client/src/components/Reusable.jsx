@@ -33,6 +33,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { readRef } from "@/lib/referral";
+import { normalizeEthiopianPhone } from "@/lib/phone";
+import { signOut } from "@/lib/logout";
 import { useCbeEnabled } from "@/lib/useCbeEnabled";
 import BankTabs from "./BankTabs";
 import { createPortal } from "react-dom";
@@ -170,16 +172,21 @@ export default function CheckoutModal({
   };
 
   const handleConfirmAndPay = async () => {
-    if (!phone || !phone.trim()) {
+    const validPhone = normalizeEthiopianPhone(phone);
+    if (!validPhone) {
       const { default: toast } = await import("react-hot-toast");
-      toast.error("Please enter your phone number to complete the purchase.");
+      toast.error(
+        phone.trim()
+          ? "Enter a valid mobile number, like 9xx xxx xxx."
+          : "Please enter your phone number to complete the purchase.",
+      );
       return;
     }
     setIsLoading(true);
     try {
       const res = await api.post(`/api/auth/ticket/${ticketId}/purchase`, {
         quantity,
-        phone,
+        phone: validPhone,
         ...(referralCheck.state === "valid" && {
           referralCode: referralCode.trim().toUpperCase(),
         }),
@@ -661,15 +668,9 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
   const location = useLocation();
   const queryClient = useQueryClient();
 
-  const handleLogout = async () => {
-    try {
-      await api.post(`/api/auth/logout`, {});
-      queryClient.clear();
-      setIsOpen(false);
-      window.location.href = "/login";
-    } catch (error) {
-      console.error("Logout failed", error);
-    }
+  const handleLogout = () => {
+    setIsOpen(false);
+    signOut(queryClient);
   };
 
   const ticketCount = tickets?.events?.length ?? 0;

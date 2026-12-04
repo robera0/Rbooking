@@ -415,29 +415,6 @@ const Profile = () => {
               <p className="text-[13px] text-[#6b7280] mt-0.5 truncate">
                 {userEmail}
               </p>
-              <div className="flex flex-wrap gap-2 mt-3">
-                {[
-                  { label: "Email verified", ok: true },
-                  { label: "Phone verified", ok: true },
-                ].map(({ label, ok }) => (
-                  <span
-                    key={label}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-md"
-                    style={{
-                      background: ok
-                        ? "rgba(34,197,94,0.08)"
-                        : "rgba(255,255,255,0.04)",
-                      color: ok ? "#4ade80" : "#6b7280",
-                      border: `1px solid ${
-                        ok ? "rgba(34,197,94,0.18)" : "rgba(255,255,255,0.06)"
-                      }`,
-                    }}
-                  >
-                    <CircleCheckBig size={11} />
-                    {label}
-                  </span>
-                ))}
-              </div>
             </div>
 
             {/* Completion */}

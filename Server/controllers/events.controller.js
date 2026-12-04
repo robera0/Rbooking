@@ -21,6 +21,8 @@ import {
 } from "../service/ticketSync.service.js";
 import { parseShowAvailability } from "../utils/showAvailability.js";
 import { safeParse } from "../utils/safeParse.js";
+import { escapeRegex } from "../utils/escapeRegex.js";
+import { eventHasEnded } from "../utils/eventEnded.js";
 import { normalizeSpotify } from "../utils/spotify.js";
 import fs from "fs";
 import QRCode from "qrcode";
@@ -315,7 +317,10 @@ export const createTickets = catchAsync(async (req, res, next) => {
 });
 
 export const getEvents = catchAsync(async (req, res, next) => {
-  const { type, artist, date, venues, search } = req.query;
+  const { date } = req.query;
+  const [type, artist, venues, search] = ["type", "artist", "venues", "search"].map(
+    (key) => (req.query[key] ? escapeRegex(req.query[key]) : ""),
+  );
   const cacheKey = `${REDIS_PREFIX}event:list:${JSON.stringify(req.query)}`;
   //hit the cache
   const cachedEvents = await safeGet(cacheKey);
@@ -410,9 +415,13 @@ export const featuredEvents = catchAsync(async (req, res, next) => {
     });
   }
   console.log("Fetching from database...");
-  const events = await EventService.find({ status: "published", deletedAt: null })
-    .sort({ "date.start.dateTime": 1 })
-    .limit(limit);
+  // Upcoming events, soonest first. (This sorted on a field that does not
+  // exist, so finished events could fill the featured places.)
+  const published = await EventService.find({
+    status: "published",
+    deletedAt: null,
+  }).sort({ "dates.start.dateTime": 1 });
+  const events = published.filter((e) => !eventHasEnded(e)).slice(0, limit);
 
   const eventIds = events.map((e) => e._id);
 

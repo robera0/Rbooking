@@ -4,7 +4,7 @@ class whishListService {
     return await wishlistModel.findOne({ userId }).populate([
       {
         path: "items.eventId",
-        select: "_id name date locale pictures priceRanges",
+        select: "_id name date dates links locale pictures priceRanges status",
       },
       {
         path: "items.ticketId",
