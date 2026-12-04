@@ -180,25 +180,25 @@ export const SCAN_STATUS_STYLES = {
 export const ROLES = {
   user: "user",
   admin: "admin",
+  club_owner: "club_owner",
+  super_admin: "super_admin",
 };
 
 export const ROLE_LABELS = {
   [ROLES.user]: "User",
   [ROLES.admin]: "Admin",
+  [ROLES.club_owner]: "Club owner",
+  [ROLES.super_admin]: "Super admin",
 };
 
 export const ROLE_STYLES = {
   [ROLES.user]: "border-white/10 bg-white/5 text-gray-300",
   [ROLES.admin]: "border-[#FF7A00]/25 bg-[#FF7A00]/10 text-[#FF9A3D]",
+  [ROLES.club_owner]: "border-sky-400/20 bg-sky-400/10 text-sky-300",
+  [ROLES.super_admin]: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
 };
 
 /* ── Header copy ── */
 export const SUPERADMIN_TITLE = "Super Admin";
 export const SUPERADMIN_SUBTITLE = "Platform-wide control center";
 
-/* Mock identity for the header account menu.
-   Replace with the authenticated user once the app's auth layer is wired in. */
-export const CURRENT_SUPERADMIN = {
-  name: "Super Admin",
-  email: "superadmin@rbooking.et",
-};

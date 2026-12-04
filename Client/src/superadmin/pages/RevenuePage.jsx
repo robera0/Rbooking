@@ -9,7 +9,7 @@ import toast from "react-hot-toast";
 import { AlertTriangle, Coins, Ticket, Wallet } from "lucide-react";
 import {
   approveTicket,
-  getAdmins,
+  getOrganizerRevenue,
   getPendingTickets,
   rejectTicket,
 } from "../services/superadmin.service";
@@ -31,7 +31,6 @@ export default function RevenuePage() {
   const [admins, setAdmins] = useState([]);
   const [tickets, setTickets] = useState([]);
 
-  const [onlyIssues, setOnlyIssues] = useState(false);
   const [expandedAdminId, setExpandedAdminId] = useState(null);
   const [busy, setBusy] = useState({ id: null, action: null });
 
@@ -41,7 +40,7 @@ export default function RevenuePage() {
     (async () => {
       try {
         const [adminsResponse, ticketsResponse] = await Promise.all([
-          getAdmins(),
+          getOrganizerRevenue(),
           getPendingTickets(),
         ]);
         if (!active) return;
@@ -69,13 +68,11 @@ export default function RevenuePage() {
       (sum, ticket) => sum + Number(ticket.amount || 0),
       0,
     );
-    const withIssues = tickets.filter((ticket) => Boolean(ticket.issue)).length;
 
     return {
       totalRevenue,
       pendingCount: tickets.length,
       pendingValue,
-      withIssues,
     };
   }, [admins, tickets]);
 
@@ -91,16 +88,13 @@ export default function RevenuePage() {
   }, [admins, tickets]);
 
   const visibleTicketsFor = useCallback(
-    (adminId) => {
-      const list = ticketsByAdmin.get(adminId) || [];
-      if (!onlyIssues) return list;
-      return list.filter((ticket) => Boolean(ticket.issue));
-    },
-    [ticketsByAdmin, onlyIssues],
+    (adminId) => ticketsByAdmin.get(adminId) || [],
+    [ticketsByAdmin],
   );
 
   /* ── actions ── */
   const handleApprove = useCallback(async (ticket) => {
+    if (!window.confirm(`Mark ${ticket.reference} as paid? The ticket becomes valid for entry.`)) return;
     setBusy({ id: ticket.id, action: "approve" });
     try {
       const response = await approveTicket(ticket.id);
@@ -114,14 +108,17 @@ export default function RevenuePage() {
       toast.success(
         `Approved ${ticket.reference} · ${ticket.buyerName || "No name"}`,
       );
-    } catch {
-      toast.error("Could not approve this ticket");
+      // Revenue changed, so read the totals again.
+      getOrganizerRevenue().then((r) => setAdmins(r.admins)).catch(() => {});
+    } catch (failure) {
+      toast.error(failure.message || "Could not approve this ticket");
     } finally {
       setBusy({ id: null, action: null });
     }
   }, []);
 
   const handleReject = useCallback(async (ticket) => {
+    if (!window.confirm(`Cancel ${ticket.reference}? Its seats go back on sale.`)) return;
     setBusy({ id: ticket.id, action: "reject" });
     try {
       const response = await rejectTicket(
@@ -136,8 +133,8 @@ export default function RevenuePage() {
         previous.filter((item) => item.id !== ticket.id),
       );
       toast(`Rejected ${ticket.reference}`, { icon: "🚫" });
-    } catch {
-      toast.error("Could not reject this ticket");
+    } catch (failure) {
+      toast.error(failure.message || "Could not reject this ticket");
     } finally {
       setBusy({ id: null, action: null });
     }
@@ -156,38 +153,12 @@ export default function RevenuePage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={onlyIssues}
-          onClick={() => setOnlyIssues((value) => !value)}
-          aria-label="Show only tickets with verification issues"
-          className="inline-flex items-center gap-3 rounded-full border border-white/[0.06] bg-[#1C1F22] px-4 py-2.5 transition-colors hover:border-white/[0.12] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00]/60"
-        >
-          <span
-            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-              onlyIssues ? "bg-[#FF7A00]" : "bg-white/10"
-            }`}
-            aria-hidden="true"
-          >
-            <span
-              className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all duration-200 ${
-                onlyIssues ? "left-[1.15rem]" : "left-0.5"
-              }`}
-            />
-          </span>
-
-          <span className="text-[11px] font-black uppercase tracking-[0.16em] text-gray-300">
-            Show only tickets with issues
-          </span>
-        </button>
       </div>
 
       {/* Summary */}
-      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {loading ? (
           <>
-            <SkeletonBlock className="h-[7.5rem]" />
             <SkeletonBlock className="h-[7.5rem]" />
             <SkeletonBlock className="h-[7.5rem]" />
             <SkeletonBlock className="h-[7.5rem]" />
@@ -215,14 +186,6 @@ export default function RevenuePage() {
               hint="held in pending tickets"
               icon={Coins}
               delay={0.1}
-            />
-            <StatCard
-              label="Tickets With Issues"
-              value={formatNumber(summary.withIssues)}
-              hint="need a closer look"
-              icon={AlertTriangle}
-              tone={summary.withIssues > 0 ? "danger" : "success"}
-              delay={0.15}
             />
           </>
         )}

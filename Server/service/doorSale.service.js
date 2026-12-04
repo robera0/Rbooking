@@ -17,6 +17,7 @@ import {
 } from "./receiver.service.js";
 import verifyCbeReceipt from "./verifyCbe.service.js";
 import { cbeLink } from "../utils/cbeReceipt.js";
+import { eventHasEnded } from "../utils/eventEnded.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
 import verifyReceipt from "./verifyRecipt.service.js";
 
@@ -127,8 +128,11 @@ export async function doorSaleOptions(staffUserId, { allEvents = false } = {}) {
   const events = await Event.find(filter)
     .select("name dates adminId")
     .sort({ "dates.start.dateTime": -1 })
-    .limit(allEvents ? 100 : 30)
-    .lean();
+    .limit(200)
+    .lean()
+    .then((found) =>
+      found.filter((e) => !eventHasEnded(e)).slice(0, allEvents ? 100 : 30),
+    );
   // The super admin needs to tell apart events from different organizers.
   const organizers = allEvents
     ? await AdminProfile.find({ _id: { $in: events.map((e) => e.adminId) } })
@@ -200,6 +204,9 @@ export async function sellAtDoor(
     event && !event.deletedAt && (allEvents || (await adminOwnsEvent(staffUserId, event)));
   if (!allowed) {
     throw new DoorSaleError(403, "NOT_YOUR_EVENT", "This event belongs to another organizer.");
+  }
+  if (eventHasEnded(event, now)) {
+    throw new DoorSaleError(400, "EVENT_ENDED", "This event has already ended.");
   }
   const profile = await organizerProfileFor(event);
   const receiverNames = (profile?.paymentMethods || [])

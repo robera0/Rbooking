@@ -109,13 +109,13 @@ export default function ScanResultCard({ result }) {
       {ticket ? (
         <div className="mt-5 grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
           <Row label="Buyer" value={ticket.buyerName || "No name"} icon={User} />
-          <Row label="Phone" value={ticket.buyerPhone} icon={Phone} />
+          {ticket.buyerPhone && <Row label="Phone" value={ticket.buyerPhone} icon={Phone} />}
           <Row label="Event" value={ticket.eventName} icon={Ticket} />
           <Row
             label="Ticket type"
-            value={`${ticket.ticketType} · ${formatBirr(ticket.amount)}`}
+            value={ticket.amount == null ? ticket.ticketType : `${ticket.ticketType} · ${formatBirr(ticket.amount)}`}
           />
-          <Row label="Admin" value={ticket.adminName} icon={User} />
+          {ticket.adminName && <Row label="Admin" value={ticket.adminName} icon={User} />}
           <Row label="Event ID" value={ticket.eventId} />
         </div>
       ) : null}

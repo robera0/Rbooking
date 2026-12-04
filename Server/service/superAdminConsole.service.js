@@ -12,6 +12,15 @@ import { getPlatformSetting } from "../models/platformSetting.model.js";
 import { startOfToday } from "../utils/dateRange.js";
 import { regexFor } from "../utils/pagination.js";
 import AppError from "../errors/AppError.js";
+import { PEOPLE_IN } from "../utils/attendance.js";
+
+const countPeopleIn = async (match) => {
+  const [row] = await UserTicketModel.aggregate([
+    { $match: match },
+    { $group: { _id: null, people: { $sum: PEOPLE_IN } } },
+  ]);
+  return row?.people ?? 0;
+};
 
 const round2 = (value) => {
   const parsed = Number(value);
@@ -290,11 +299,16 @@ export async function getOverview({ from, to }) {
       status: "pending",
       expiresAt: { $gt: now, $lt: expiringBefore },
     }),
-    UserTicketModel.countDocuments({
-      "checked.checkedIn": true,
-      "checked.checkedInAt": { $gte: today },
+    // People, not orders: includes those who entered on their own seat QR.
+    countPeopleIn({
+      $or: [
+        { "checked.checkedInAt": { $gte: today } },
+        { "seatCheckIns.at": { $gte: today } },
+      ],
     }),
-    UserTicketModel.countDocuments({ "checked.checkedIn": true }),
+    countPeopleIn({
+      $or: [{ "checked.checkedIn": true }, { "seatCheckIns.0": { $exists: true } }],
+    }),
     UserTicketModel.aggregate([
       {
         $match: {
@@ -561,7 +575,7 @@ export async function listEvents({
               gross: { $sum: "$totalAmount" },
               sold: { $sum: "$quantity" },
               checkins: {
-                $sum: { $cond: ["$checked.checkedIn", 1, 0] },
+                $sum: PEOPLE_IN,
               },
             },
           },
@@ -669,7 +683,7 @@ export async function getEventDetail(eventId) {
             gross: { $sum: "$totalAmount" },
             sold: { $sum: "$quantity" },
             checkins: {
-              $sum: { $cond: ["$checked.checkedIn", 1, 0] },
+              $sum: PEOPLE_IN,
             },
           },
         },
@@ -1013,7 +1027,7 @@ export async function getOrganizerDetail(adminId) {
               gross: { $sum: "$totalAmount" },
               sold: { $sum: "$quantity" },
               checkins: {
-                $sum: { $cond: ["$checked.checkedIn", 1, 0] },
+                $sum: PEOPLE_IN,
               },
               orders: { $sum: 1 },
             },
@@ -1267,7 +1281,7 @@ export async function getUserDetail(userId) {
           tickets: { $sum: "$quantity" },
           spend: { $sum: "$totalAmount" },
           checkins: {
-            $sum: { $cond: ["$checked.checkedIn", 1, 0] },
+            $sum: PEOPLE_IN,
           },
           firstPurchase: { $min: "$purchasedAt" },
           lastPurchase: { $max: "$purchasedAt" },

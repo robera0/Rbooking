@@ -72,7 +72,7 @@ export default function UserCard({ user, onSelect, index = 0 }) {
         <div className="min-w-0">
           <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-600">
             <Ticket className="h-3 w-3" aria-hidden="true" />
-            Tickets
+            Orders
           </p>
           <p className="mt-1.5 font-black tracking-tighter text-base text-white">
             {formatNumber(user.ticketsBought)}

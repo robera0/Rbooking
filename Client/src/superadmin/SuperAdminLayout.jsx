@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 
 import {
-  CURRENT_SUPERADMIN,
   SUPERADMIN_SUBTITLE,
   SUPERADMIN_TITLE,
   TABS,
@@ -32,6 +31,9 @@ import EventsPage from "./pages/EventsPage";
 import RevenuePage from "./pages/RevenuePage";
 import ScannerPage from "./pages/ScannerPage";
 import UsersPage from "./pages/UsersPage";
+import { useQueryClient } from "@tanstack/react-query";
+import { eventService } from "@/Context/ApiEvent";
+import { signOut } from "@/lib/logout";
 import AddonsPage from "./pages/AddonsPage";
 import DoorSalePage from "./pages/DoorSalePage";
 
@@ -57,7 +59,8 @@ export default function SuperAdminLayout() {
   const [activeTab, setActiveTab] = useState("events");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
-  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user } = eventService();
 
   const handleTabChange = useCallback((key) => {
     setActiveTab((current) => (current === key ? current : key));
@@ -85,13 +88,10 @@ export default function SuperAdminLayout() {
     };
   }, [menuOpen]);
 
-  /* UI-only sign out. The real app posts /api/auth/logout and clears its auth
-     context; this module stays self-contained, so it just leaves the area. */
   const handleSignOut = useCallback(() => {
     setMenuOpen(false);
-    toast.success("Signed out");
-    navigate("/login");
-  }, [navigate]);
+    signOut(queryClient);
+  }, [queryClient]);
 
   const ActivePage = PAGE_BY_TAB[activeTab] || EventsPage;
   const activeMeta = TABS.find((tab) => tab.key === activeTab);
@@ -154,7 +154,7 @@ export default function SuperAdminLayout() {
                   </span>
 
                   <span className="hidden text-[10px] font-black uppercase tracking-[0.16em] text-gray-300 sm:inline">
-                    {CURRENT_SUPERADMIN.name}
+                    Super Admin
                   </span>
 
                   <ChevronDown
@@ -179,10 +179,10 @@ export default function SuperAdminLayout() {
                     >
                       <div className="px-4 py-4">
                         <p className="font-black uppercase tracking-tighter text-sm text-white">
-                          {CURRENT_SUPERADMIN.name}
+                          Super Admin
                         </p>
                         <p className="mt-0.5 truncate text-[11px] font-medium text-gray-500">
-                          {CURRENT_SUPERADMIN.email}
+                          {user?.email || ""}
                         </p>
                         <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#FF7A00]/25 bg-[#FF7A00]/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.16em] text-[#FF9A3D]">
                           <ShieldCheck className="h-3 w-3" aria-hidden="true" />
@@ -269,7 +269,7 @@ export default function SuperAdminLayout() {
         </AnimatePresence>
 
         <p className="mt-12 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-700">
-          {activeMeta ? activeMeta.hint : ""} · Mock data · {TIMEZONE}
+          {activeMeta ? activeMeta.hint : ""} · {TIMEZONE}
         </p>
       </main>
     </div>

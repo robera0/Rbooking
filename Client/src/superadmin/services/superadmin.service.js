@@ -1,73 +1,54 @@
-import { ADMINS } from "../mock/admins.mock";
-import { EVENTS } from "../mock/events.mock";
-import { PENDING_TICKETS } from "../mock/pendingTickets.mock";
-import { USERS } from "../mock/users.mock";
-import { SCAN_TICKETS } from "../mock/scanTickets.mock";
-import { PENDING_STATUS, SCAN_STATUS, SERVICE_DELAY } from "../constants";
+// Live calls for the super admin console.
+import { SCAN_STATUS } from "../constants";
+import {
+  stillPayable,
+  toAdminRevenue,
+  toEventCard,
+  tokenFromCode,
+  toPendingTicket,
+  toScanResult,
+  toUser,
+} from "./mappers";
 
-const wait = (ms = SERVICE_DELAY) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
+const BASE = `${import.meta.env.VITE_API_URL || ""}/api/auth/super_admin`;
+const PAGE_SIZE = 100;
+const MAX_PAGES = 20;
+
+async function request(path, { method = "GET", body } = {}) {
+  const response = await fetch(`${BASE}${path}`, {
+    method,
+    credentials: "include",
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
   });
-
-const clone = (value) => JSON.parse(JSON.stringify(value));
-
-const nowIso = () => new Date().toISOString();
-
-const normalizeCode = (code) =>
-  String(code ?? "")
-    .trim()
-    .toUpperCase();
-
-/*
- * In-session mutable stores.
- * A real backend keeps this state server-side; here we keep it at module scope so
- * approving a ticket or scanning a code twice behaves like the real thing during
- * the current page session (and resets on a hard reload).
- */
-let pendingStore = PENDING_TICKETS.map((ticket) => ({ ...ticket }));
-const scanStore = SCAN_TICKETS.map((ticket) => ({ ...ticket }));
-
-/* ── GET /api/superadmin/events ── */
-export async function getEvents() {
-  await wait();
-
-  const response = await fetch(
-    `${import.meta.env.VITE_API_URL}/api/auth/super_admin/all_events`,
-    {
-      credentials: "include",
-    },
-  );
-
+  const json = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error("Failed to fetch events");
+    throw new Error(json?.message || "Something went wrong. Please try again.");
   }
+  return json;
+}
 
-  const data = await response.json();
-  const rawEvents = data.events || [];
+// Reads a paginated list to the end (bounded, so it cannot run away).
+async function allPages(path) {
+  const joiner = path.includes("?") ? "&" : "?";
+  const rows = [];
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const json = await request(`${path}${joiner}page=${page}&limit=${PAGE_SIZE}`);
+    rows.push(...(json.data || []));
+    if (page >= (json.meta?.pages ?? 1)) break;
+  }
+  return rows;
+}
 
-  // Normalize data: map pictures[0] to both 'image' and 'imageUrl' so EventCard can find it
-  const events = rawEvents.map((event) => {
-    const imageUrl =
-      event.pictures?.[0] || event.links?.venues?.pictures?.[0] || "";
-    return {
-      ...event,
-      image: imageUrl,
-      imageUrl: imageUrl,
-    };
-  });
-
-  return {
-    events,
-    total: events.length,
-  };
+export async function getEvents() {
+  const events = (await allPages("/events")).map(toEventCard);
+  return { events, total: events.length };
 }
 
 /* ── GET /api/superadmin/admins ── */
 export async function getAdmins() {
-  await wait();
   const response = await fetch(
-    `${import.meta.env.VITE_API_URL}/api/auth/super_admin/all_admins`,
+    `${import.meta.env.VITE_API_URL || ""}/api/auth/super_admin/all_admins`,
     {
       credentials: "include",
     },
@@ -83,154 +64,44 @@ export async function getAdmins() {
   return { admins, total: admins.length };
 }
 
-/* ── GET /api/superadmin/pending-tickets ── */
-export async function getPendingTickets() {
-  await wait();
-  const pending = pendingStore.filter(
-    (ticket) => ticket.status === PENDING_STATUS.pending,
-  );
-  const tickets = clone(pending);
-  return {
-    tickets,
-    total: tickets.length,
-    withIssues: tickets.filter((ticket) => Boolean(ticket.issue)).length,
-  };
+export async function getOrganizerRevenue() {
+  const admins = (await allPages("/organizers")).map(toAdminRevenue);
+  return { admins, total: admins.length };
 }
 
-/* ── GET /api/superadmin/users ── */
+export async function getPendingTickets() {
+  const tickets = (await allPages("/orders?status=pending"))
+    .map(toPendingTicket)
+    .filter((ticket) => stillPayable(ticket));
+  return { tickets, total: tickets.length };
+}
+
 export async function getUsers() {
-  await wait();
-  const users = clone(USERS);
+  const users = (await allPages("/users")).map(toUser);
   return { users, total: users.length };
 }
 
-/* ── POST /api/superadmin/tickets/validate ──
- * body: { code, eventId? }
- * The super admin may scan for "All events" (eventId omitted) or scope to one
- * event, in which case tickets from another event are rejected.
- */
 export async function validateTicket(code, eventId = null) {
-  await wait(360);
-  const scannedAt = nowIso();
-  const normalized = normalizeCode(code);
-
-  if (!normalized) {
-    return {
-      status: SCAN_STATUS.invalid,
-      ticket: null,
-      reason: "Empty ticket code",
-      scannedAt,
-    };
+  const scannedAt = new Date().toISOString();
+  try {
+    const body = await request("/scan", {
+      method: "POST",
+      body: { token: tokenFromCode(code), ...(eventId && { eventId }) },
+    });
+    return toScanResult(body, scannedAt);
+  } catch (error) {
+    return { status: SCAN_STATUS.invalid, ticket: null, reason: error.message, scannedAt };
   }
-
-  const ticket = scanStore.find((entry) => entry.code === normalized);
-
-  if (!ticket) {
-    return {
-      status: SCAN_STATUS.invalid,
-      ticket: null,
-      reason: "Ticket code not found",
-      scannedAt,
-    };
-  }
-
-  if (ticket.status === SCAN_STATUS.invalid) {
-    return {
-      status: SCAN_STATUS.invalid,
-      ticket: clone(ticket),
-      reason: ticket.reason || "Ticket is not valid",
-      scannedAt,
-    };
-  }
-
-  if (eventId && ticket.eventId !== eventId) {
-    return {
-      status: SCAN_STATUS.invalid,
-      ticket: clone(ticket),
-      reason: "Ticket belongs to a different event",
-      scannedAt,
-    };
-  }
-
-  if (ticket.status === SCAN_STATUS.used) {
-    return {
-      status: SCAN_STATUS.used,
-      ticket: clone(ticket),
-      reason: "Ticket was already scanned",
-      scannedAt,
-    };
-  }
-
-  /* First successful scan marks the ticket as used for the rest of the session. */
-  ticket.status = SCAN_STATUS.used;
-  ticket.usedAt = scannedAt;
-
-  return {
-    status: SCAN_STATUS.valid,
-    ticket: clone(ticket),
-    reason: null,
-    scannedAt,
-  };
 }
 
-/* ── PATCH /api/superadmin/pending-tickets/:id/approve ── */
+/** Marks a pending order paid: the ticket becomes usable at the gate. */
 export async function approveTicket(id) {
-  await wait(300);
-  const ticket = pendingStore.find((entry) => entry.id === id);
-
-  if (!ticket) {
-    return { success: false, ticket: null, message: "Ticket not found" };
-  }
-
-  pendingStore = pendingStore.map((entry) =>
-    entry.id === id
-      ? { ...entry, status: PENDING_STATUS.approved, reviewedAt: nowIso() }
-      : entry,
-  );
-
-  const updated = pendingStore.find((entry) => entry.id === id);
-  return { success: true, ticket: clone(updated), message: "Ticket approved" };
+  await request(`/orders/${id}/mark-paid`, { method: "POST", body: { note: "Approved in console" } });
+  return { success: true };
 }
 
-/* ── PATCH /api/superadmin/pending-tickets/:id/reject ──
- * body: { reason }  (reason mirrors the verification ISSUES codes)
- */
+/** Cancels a pending order and puts its seats back on sale. */
 export async function rejectTicket(id, reason = "payment_not_verified") {
-  await wait(300);
-  const ticket = pendingStore.find((entry) => entry.id === id);
-
-  if (!ticket) {
-    return { success: false, ticket: null, message: "Ticket not found" };
-  }
-
-  pendingStore = pendingStore.map((entry) =>
-    entry.id === id
-      ? {
-          ...entry,
-          status: PENDING_STATUS.rejected,
-          rejectedReason: reason,
-          reviewedAt: nowIso(),
-        }
-      : entry,
-  );
-
-  const updated = pendingStore.find((entry) => entry.id === id);
-  return { success: true, ticket: clone(updated), message: "Ticket rejected" };
-}
-
-/* ── Convenience: everything the revenue page needs in one shot ──
- * Not required by the UI (it calls the three getters in parallel) but handy
- * as a single future endpoint: GET /api/superadmin/revenue-overview
- */
-export async function getRevenueOverview() {
-  const [adminsRes, ticketsRes, eventsRes] = await Promise.all([
-    getAdmins(),
-    getPendingTickets(),
-    getEvents(),
-  ]);
-  return {
-    admins: adminsRes.admins,
-    pendingTickets: ticketsRes.tickets,
-    events: eventsRes.events,
-  };
+  await request(`/orders/${id}/cancel`, { method: "POST", body: { reason } });
+  return { success: true };
 }

@@ -100,7 +100,7 @@ export default function UserDetailsDrawer({ user, open, onClose }) {
         <div className="rounded-2xl border border-white/[0.06] bg-[#121417] px-4 py-3">
           <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-600">
             <Ticket className="h-3 w-3" aria-hidden="true" />
-            Tickets Bought
+            Orders
           </p>
           <p className="mt-1.5 font-black tracking-tighter text-xl text-white">
             {formatNumber(active.ticketsBought)}

@@ -43,6 +43,11 @@ import { recordAudit } from "../service/audit.service.js";
 import { AddonOrder } from "../models/addonOrder.model.js";
 import { resolveReferral } from "../service/referral.service.js";
 import {
+  releaseSeats,
+  reserveSeats,
+  seatChange,
+} from "../service/orderSeats.service.js";
+import {
   checkInSeat,
   parseSeatToken,
   seatQrs,
@@ -379,11 +384,31 @@ export const updateTicketStatus = async (req, res) => {
       update.refundAmount = userTicket.totalAmount;
     }
 
-    const ticket = await UserTicketModel.findByIdAndUpdate(
-      ticketId,
+    // Cancelling or refunding puts the seats back on sale; bringing an order
+    // back has to find seats again.
+    const change = seatChange(userTicket, status);
+    const tierId = userTicket.ticketId?._id;
+    const quantity = Number(userTicket.quantity) || 0;
+    if (change === "reserve" && !(await reserveSeats(tierId, quantity))) {
+      return res.status(409).json({
+        success: false,
+        message: "There are not enough tickets left to restore this order",
+      });
+    }
+
+    // Matching the old status means two requests cannot move seats twice.
+    const ticket = await UserTicketModel.findOneAndUpdate(
+      { _id: ticketId, status: userTicket.status },
       { $set: update },
       { new: true },
     );
+    if (!ticket) {
+      if (change === "reserve") await releaseSeats(tierId, quantity);
+      return res
+        .status(409)
+        .json({ success: false, message: "This order just changed, try again" });
+    }
+    if (change === "release") await releaseSeats(tierId, quantity);
 
     await Promise.all([
       clearTicketCache(ticket.userId),

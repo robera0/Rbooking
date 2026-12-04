@@ -42,12 +42,6 @@ export default function EventCard({ event, index = 0 }) {
   const eventDate =
     event.dates?.start?.dateTime || event.date || new Date().toISOString();
 
-  // Price calculation from priceRanges (find minimum active price)
-  const activePrices = (event.priceRanges || []).filter((p) => p.isActive);
-  const entryFrom =
-    event.entryFrom ??
-    (activePrices.length > 0 ? Math.min(...activePrices.map((p) => p.min)) : 0);
-
   // Tickets sold/total capacity calculation
   const totalCapacity =
     event.total ??
@@ -143,10 +137,10 @@ export default function EventCard({ event, index = 0 }) {
         <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/[0.06] pt-4">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-600">
-              Entry From
+              Revenue
             </p>
             <p className="mt-1.5 font-black tracking-tighter text-base text-white">
-              {formatBirr(entryFrom)}
+              {formatBirr(event.revenue ?? 0)}
             </p>
           </div>
 
