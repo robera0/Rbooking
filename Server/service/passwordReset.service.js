@@ -22,17 +22,29 @@ const looksLikeEmail = (v) => typeof v === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]
 // Sends a reset link when the address belongs to an active account. It never
 // tells the caller whether the account exists: unknown, blocked and
 // rate-limited requests all just return { sent: false }.
-export async function requestPasswordReset(rawEmail, { send, clientUrl, now = Date.now() }) {
+export async function requestPasswordReset(
+  rawEmail,
+  { send, clientUrl, now = Date.now(), skipped = () => {} },
+) {
   const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
-  if (!looksLikeEmail(email)) return { sent: false };
+  if (!looksLikeEmail(email)) {
+    skipped("not a valid email address", email);
+    return { sent: false };
+  }
 
   const user = await UserModel.findOne({ email });
-  if (!user || (user.status && user.status !== "active")) return { sent: false };
+  if (!user || (user.status && user.status !== "active")) {
+    skipped(user ? `account is ${user.status}` : "no account with this email", email);
+    return { sent: false };
+  }
 
   // A link was issued a moment ago: do not let anyone flood the inbox.
   if (user.resetTokenExpires) {
     const issuedAt = user.resetTokenExpires.getTime() - RESET_TTL_MS;
-    if (now - issuedAt < RESEND_COOLDOWN_MS) return { sent: false };
+    if (now - issuedAt < RESEND_COOLDOWN_MS) {
+      skipped("a link was sent less than a minute ago", email);
+      return { sent: false };
+    }
   }
 
   const token = crypto.randomBytes(32).toString("hex");

@@ -1,4 +1,5 @@
 import { mailTransportOptions } from "./mailSettings.js";
+import { mailLog, mailSettingsSummary, maskEmail } from "./mailLog.js";
 
 let transporter;
 
@@ -23,15 +24,34 @@ export const sendEmail = async ({ to, subject, html }) => {
     (!process.env.EMAIL_USER || !process.env.EMAIL_PASS)
   ) {
     console.log(`[dev email] to ${to} | ${subject}\n${html}`);
+    mailLog("NOT_SENT printed to console only: no mail settings and NODE_ENV is not production", mailSettingsSummary());
     return;
   }
-  const mail = await getTransporter();
-  await mail.sendMail({
-    from: `"Paysso" <${process.env.EMAIL_USER}>`,
-    to,
-    subject,
-    html,
-  });
+  mailLog("SENDING", { to: maskEmail(to), ...mailSettingsSummary() });
+  try {
+    const mail = await getTransporter();
+    const info = await mail.sendMail({
+      from: `"Paysso" <${process.env.EMAIL_USER}>`,
+      to,
+      subject,
+      html,
+    });
+    mailLog("ACCEPTED_BY_MAIL_SERVER", {
+      to: maskEmail(to),
+      response: info.response,
+      rejected: info.rejected?.length || 0,
+      messageId: info.messageId,
+    });
+  } catch (error) {
+    mailLog("FAILED", {
+      to: maskEmail(to),
+      code: error.code,
+      responseCode: error.responseCode,
+      command: error.command,
+      message: error.message,
+    });
+    throw error;
+  }
 };
 
 export const sendPasswordResetEmail = ({ to, url }) =>
