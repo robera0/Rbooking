@@ -133,7 +133,7 @@ export const router = createBrowserRouter([
         element: (
           <PageWrapper>
             <AccountPage
-              pa="Login in to see the best of Events and Exhibitions "
+              pa="Log in to see the best events and exhibitions"
               mode="login"
             />
           </PageWrapper>

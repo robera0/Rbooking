@@ -107,13 +107,13 @@ const LoginUser = () => {
       <form onSubmit={handleSignin} className="flex flex-col gap-4">
         {/* EMAIL */}
         <div className="flex flex-col gap-2">
-          <label
+          <label htmlFor="loginuse-1"
             className="text-[10px] font-black uppercase tracking-[0.2em] ml-0.5"
             style={{ color: "#c9a88a" }}
           >
             Email
           </label>
-          <input
+          <input id="loginuse-1"
             autoFocus
             type="email"
             value={useremail}
@@ -136,14 +136,14 @@ const LoginUser = () => {
 
         {/* PASSWORD */}
         <div className="flex flex-col gap-2">
-          <label
+          <label htmlFor="loginuse-2"
             className="text-[10px] font-black uppercase tracking-[0.2em] ml-0.5"
             style={{ color: "#c9a88a" }}
           >
             Password
           </label>
           <div className="relative">
-            <input
+            <input id="loginuse-2"
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -164,6 +164,7 @@ const LoginUser = () => {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
               className="absolute right-4 top-1/2 -translate-y-1/2 transition-colors"
               style={{ color: "rgba(201,168,138,0.5)" }}
             >
@@ -190,7 +191,7 @@ const LoginUser = () => {
           <button
             type="button"
             onClick={() => navigate("/forgot-password")}
-            className="text-[11px] font-bold transition-colors hover:text-white"
+            className="min-h-10 px-1 text-[12px] font-bold transition-colors hover:text-white"
             style={{ color: "#FF7A00" }}
           >
             Forgot password?

@@ -56,11 +56,15 @@ const AccountPage = ({ pa, mode = "login" }) => {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.3 }}
             onClick={() => navigate(-1)}
+            aria-label="Go back"
             className="w-10 h-10 flex items-center justify-center rounded-full bg-white/[0.06] border border-white/[0.08]"
           >
             <ArrowLeft size={18} className="text-white" />
           </motion.button>
           <motion.button
+            type="button"
+            aria-label="Help"
+            onClick={() => navigate("/contact")}
             initial={{ opacity: 0, x: 10 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.3 }}
@@ -143,26 +147,6 @@ const AccountPage = ({ pa, mode = "login" }) => {
                 )}
               </motion.h2>
 
-              {/* decorative stat row */}
-              <motion.div
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5, duration: 0.7 }}
-                className="flex gap-6"
-              >
-                {[
-                  { val: "50K+", label: "Events" },
-                  { val: "1M+", label: "Tickets Sold" },
-                  { val: "4.9★", label: "Rating" },
-                ].map(({ val, label }) => (
-                  <div key={label}>
-                    <p className="text-lg font-black text-white">{val}</p>
-                    <p className="text-[8px] font-black text-gray-600 uppercase tracking-[0.35em]">
-                      {label}
-                    </p>
-                  </div>
-                ))}
-              </motion.div>
             </div>
 
             <div className="relative z-10 text-gray-700 text-[9px] font-black uppercase tracking-[0.4em]">

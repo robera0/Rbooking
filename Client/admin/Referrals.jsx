@@ -236,7 +236,32 @@ export default function Referrals() {
       {adding && <AddReferral onDone={() => setAdding(false)} />}
       {openId && <ReferralDetail id={openId} onClose={() => setOpenId("")} />}
 
-      <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#16181b]">
+      {/* Phones: one card per code, so nothing is cut off */}
+      <ul className="space-y-3 sm:hidden">
+        {isPending && <li className="text-sm text-gray-500">Loading...</li>}
+        {!isPending && (referrals || []).length === 0 && (
+          <li className="rounded-2xl border border-white/10 p-5 text-center text-sm text-gray-500">
+            No referral codes yet. Add one to start tracking.
+          </li>
+        )}
+        {(referrals || []).map((r) => (
+          <li key={r._id} className={`rounded-2xl border border-white/10 bg-[#16181b] p-4 ${r.isActive ? "" : "opacity-50"}`}>
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 truncate font-semibold">{r.name}</p>
+              <span className="font-mono text-[#FF7A00]">{r.code}</span>
+            </div>
+            <p className="mt-1 text-xs text-gray-400">
+              {r.stats.buyers} buyers · {r.stats.tickets} tickets · {money(r.stats.revenue)}
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => copyLink(r)} className="min-h-10 flex-1 rounded-full border border-white/10 text-xs">Copy link</button>
+              <button onClick={() => setOpenId(r._id)} className="min-h-10 flex-1 rounded-full border border-white/10 text-xs text-[#FF7A00]">View</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-2xl border border-white/10 bg-[#16181b] sm:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-widest text-gray-500">

@@ -250,6 +250,7 @@ const Venue = () => {
               value={venues}
               onChange={(e) => setVenues(e.target.value)}
               placeholder="Search by venue name"
+              aria-label="Search venues by name"
               className="w-full h-16 bg-white/[0.02] border border-white/[0.08] rounded-2xl pl-16 pr-6 text-sm font-bold placeholder:text-gray-700 outline-none focus:border-[#FF7A00]/40 transition-all focus:bg-white/[0.04]"
             />
           </div>

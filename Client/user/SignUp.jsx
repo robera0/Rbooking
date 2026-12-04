@@ -126,7 +126,7 @@ const SignUp = () => {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-white font-semibold text-lg">As an Admin</h2>
+              <h2 className="text-white font-semibold text-lg">As an Organizer</h2>
               <p className="text-[#808080] text-sm mt-1">
                 Create and manage your own events and tickets.
               </p>
@@ -175,6 +175,7 @@ const SignUp = () => {
           onClick={() => setRoleSelection(null)}
           className="absolute left-6 top-8 text-gray-400 hover:text-white transition-colors"
           title="Back to selection"
+          aria-label="Back to selection"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>

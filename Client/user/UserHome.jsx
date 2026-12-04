@@ -359,7 +359,7 @@ const UserHome = () => {
                           onClick={() => setHeroIndex(index)}
                           aria-label={`Show ${slide.name}`}
                           aria-current={active ? "true" : undefined}
-                          className={`relative h-1.5 overflow-hidden rounded-full transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
+                          className={`relative h-1.5 rounded-full transition-all duration-300 before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
                             active
                               ? "w-7 bg-white/25"
                               : "w-1.5 bg-white/30 hover:bg-white/60"

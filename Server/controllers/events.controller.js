@@ -24,6 +24,7 @@ import { safeParse } from "../utils/safeParse.js";
 import { escapeRegex } from "../utils/escapeRegex.js";
 import { eventHasEnded } from "../utils/eventEnded.js";
 import { normalizeSpotify } from "../utils/spotify.js";
+import { normalizeForm } from "../utils/registrationForm.js";
 import fs from "fs";
 import QRCode from "qrcode";
 import jwt from "jsonwebtoken";
@@ -95,6 +96,7 @@ export const addEvent = catchAsync(async (req, res, next) => {
     spotifyType,
     spotifyId,
     spotifyTitle,
+    registrationForm,
   } = req.body;
   const userId = new mongoose.Types.ObjectId(req.user.id);
 
@@ -191,6 +193,7 @@ export const addEvent = catchAsync(async (req, res, next) => {
     showAvailability: parseShowAvailability(showAvailability),
     // Invalid or missing music is stored as nulls, never a raw URL.
     ...normalizeSpotify({ spotifyType, spotifyId, spotifyTitle }),
+    registrationForm: normalizeForm(safeParse(registrationForm)),
   };
   if (events.showAvailability === undefined) delete events.showAvailability;
 
@@ -631,6 +634,7 @@ export const updateEvent = catchAsync(async (req, res, next) => {
     spotifyType,
     spotifyId,
     spotifyTitle,
+    registrationForm,
   } = req.body;
 
   const normalizedType = type?.toLowerCase();
@@ -721,6 +725,11 @@ export const updateEvent = catchAsync(async (req, res, next) => {
         updateData[field] = music[field];
       }
     }
+  }
+
+  // Apps that do not send the form leave it as it is.
+  if (registrationForm !== undefined) {
+    updateData.registrationForm = normalizeForm(safeParse(registrationForm));
   }
 
   // Remove undefined

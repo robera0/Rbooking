@@ -113,6 +113,23 @@ const BaseEventSchema = new mongoose.Schema(
     },
     // When off, the public page hides how many tickets are left.
     showAvailability: { type: Boolean, default: true },
+    // Optional form filled in once per ticket (see utils/registrationForm.js).
+    registrationForm: {
+      enabled: { type: Boolean, default: false },
+      fields: {
+        type: [
+          {
+            _id: false,
+            id: String,
+            type: { type: String },
+            label: String,
+            required: Boolean,
+            options: [String],
+          },
+        ],
+        default: [],
+      },
+    },
     // Optional music: only a validated type + id are kept, never the pasted URL.
     spotifyType: {
       type: String,

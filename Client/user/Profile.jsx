@@ -15,6 +15,7 @@ import api from "../src/Context/api/api.config";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useState, useRef, useEffect } from "react";
+import LinkedField from "@/components/LinkedField";
 import { useService } from "@/Context/ServiceContext";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 
@@ -61,10 +62,9 @@ const CompletionRing = ({ progress, size = 96, stroke = 4 }) => {
 
 /* ─────────────────── Field (label above input) ─────────────────── */
 const Field = ({ label, children }) => (
-  <div>
-    <label className={LABEL_BASE}>{label}</label>
+  <LinkedField label={label} labelClassName={LABEL_BASE}>
     {children}
-  </div>
+  </LinkedField>
 );
 
 /* ─────────────────── StyledInput ─────────────────── */
@@ -409,7 +409,7 @@ const Profile = () => {
 
             {/* Meta */}
             <div className="flex-1 min-w-0">
-              <h1 className="text-xl font-semibold text-[#f4f4f5] truncate">
+              <h1 className="text-xl font-semibold text-[#f4f4f5] break-words">
                 {userName}
               </h1>
               <p className="text-[13px] text-[#6b7280] mt-0.5 truncate">

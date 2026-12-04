@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import LinkedField from "@/components/LinkedField";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -67,12 +68,13 @@ function SectionLabel({ label }) {
 // ─── Field wrapper ───
 function FieldWrap({ label, children, full = false }) {
   return (
-    <div className={`space-y-2 ${full ? "md:col-span-2" : ""}`}>
-      <label className="text-[10px] font-black uppercase tracking-widest text-gray-500">
-        {label}
-      </label>
+    <LinkedField
+      label={label}
+      className={`space-y-2 ${full ? "md:col-span-2" : ""}`}
+      labelClassName="text-[10px] font-black uppercase tracking-widest text-gray-500"
+    >
       {children}
-    </div>
+    </LinkedField>
   );
 }
 

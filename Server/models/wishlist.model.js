@@ -10,7 +10,8 @@ const wishlistItemSchema = new mongoose.Schema({
   ticketId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Ticket",
-    required: true,
+    // An event can be saved before it has ticket types.
+    required: false,
   },
 });
 

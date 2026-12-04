@@ -15,7 +15,7 @@ const Account = ({ children }) => {
   const closeOverlay = useCallback(() => setActiveOverlay(null), []);
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-screen pb-24 lg:pb-0">
       {/* Mobile floating button */}
       <div className="fixed bottom-6 right-6 z-40 lg:hidden">
         <motion.button

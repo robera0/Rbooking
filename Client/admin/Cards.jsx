@@ -22,6 +22,7 @@ import { isPostponed, isDateTbd } from "@/lib/postponed";
 import EventStatusBadge from "./EventStatusBadge";
 import PaidToCell from "./PaidToCell";
 import EventCardList from "./EventCardList";
+import OrderCardList from "./OrderCardList";
 import { Toaster } from "react-hot-toast";
 import api from "../src/Context/api/api.config";
 import { useAddonConfig } from "./extras/extras.api";
@@ -235,7 +236,7 @@ export const EventTable = ({ search = "", filter = "" }) => {
         </div>
       )}
 
-      <div className="md:hidden">
+      <div className="lg:hidden">
         <EventCardList
           events={filteredEvents}
           selected={selected}
@@ -245,7 +246,7 @@ export const EventTable = ({ search = "", filter = "" }) => {
         />
       </div>
 
-      <div className="event-table-scroll hidden overflow-x-auto md:block">
+      <div className="event-table-scroll hidden overflow-x-auto lg:block">
         <table className="w-full min-w-[1000px] table-fixed text-sm text-left">
           <thead className="bg-[#1C1F22] border-b border-white/[0.08]">
             <tr>
@@ -501,7 +502,16 @@ export const TicketTable = ({
   };
 
   return (
-    <div className="event-table-scroll overflow-x-auto">
+    <>
+    <div className="lg:hidden">
+      <OrderCardList
+        orders={filteredTransactions}
+        isLoading={isLoading}
+        statusStyles={statusStyles}
+        onOpen={(txn) => navigate(`/admin/orders/${txn._id}`)}
+      />
+    </div>
+    <div className="event-table-scroll hidden overflow-x-auto lg:block">
       <table className="w-full min-w-[1050px] table-fixed text-sm text-left">
         <thead className="bg-[#1C1F22] border-b border-white/[0.08]">
           <tr>
@@ -601,9 +611,9 @@ export const TicketTable = ({
                       userObj?.username ||
                       "Guest"}
                   </p>
-                  <p className="font-bold text-white truncate">
-                    {txn.phone || "Guest"}
-                  </p>
+                  {txn.phone && (
+                    <p className="text-[11px] text-gray-400 truncate">{txn.phone}</p>
+                  )}
                   <p className="text-[11px] text-gray-500 truncate">
                     {userObj?.email || txn.customerEmail || ""}
                   </p>
@@ -676,6 +686,7 @@ export const TicketTable = ({
         </tbody>
       </table>
     </div>
+    </>
   );
 };
 export const UserTable = ({ onEdit, search = "", filter = "" }) => {

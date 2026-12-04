@@ -42,6 +42,7 @@ import {
 import { recordAudit } from "../service/audit.service.js";
 import { AddonOrder } from "../models/addonOrder.model.js";
 import { resolveReferral } from "../service/referral.service.js";
+import { formIsOn, readAnswers } from "../utils/registrationForm.js";
 import {
   releaseSeats,
   reserveSeats,
@@ -58,7 +59,7 @@ export const purchaseTicket = async (req, res) => {
 
   const userId = req.user.id;
   const { ticketId } = req.params;
-  const { quantity, phone, referralCode } = req.body;
+  const { quantity, phone, referralCode, attendees } = req.body;
   if (!ticketId) return res.status(400).json({ message: "Ticket ID required" });
   if (!Number.isInteger(quantity) || quantity <= 0)
     return res.status(400).json({ message: "Invalid quantity" });
@@ -78,6 +79,24 @@ export const purchaseTicket = async (req, res) => {
               : `You can get ${allowed} more free ticket${allowed === 1 ? "" : "s"} for this event`,
         });
       }
+    }
+
+    // Events with a form need one set of answers per ticket. Checked before
+    // any seat is taken.
+    let answered;
+    const formEvent = tier?.eventId
+      ? await Event.findById(tier.eventId).select("registrationForm").lean()
+      : null;
+    if (formIsOn(formEvent?.registrationForm)) {
+      const result = readAnswers(formEvent.registrationForm, attendees, quantity);
+      if (result.error) {
+        return res.status(400).json({
+          message: result.error,
+          person: result.person,
+          fieldId: result.fieldId,
+        });
+      }
+      answered = result.attendees;
     }
 
     const ticket = await TicketModel.findOneAndUpdate(
@@ -132,6 +151,7 @@ export const purchaseTicket = async (req, res) => {
       phone: phone || "",
       status: isFree ? "paid" : "pending",
       expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      ...(answered && { attendees: answered }),
       ...(referral && {
         referral: {
           referralId: referral._id,
@@ -327,6 +347,49 @@ export const getTicketSeats = catchAsync(async (req, res) => {
     return res.json({ success: true, seats: [] });
   }
   return res.json({ success: true, seats: await seatQrs(order) });
+});
+
+// The organizer's list of form answers for one of their events.
+export const getFormResponses = catchAsync(async (req, res) => {
+  const { eventId } = req.params;
+  const event = mongoose.isValidObjectId(eventId)
+    ? await Event.findById(eventId).select("name adminId registrationForm").lean()
+    : null;
+  if (!event || !(await adminOwnsEvent(req.user.id, event))) {
+    return res.status(404).json({ success: false, message: "Event not found" });
+  }
+  const tiers = await TicketModel.find({ eventId }).select("name").lean();
+  const tierName = new Map(tiers.map((t) => [String(t._id), t.name]));
+  // Unpaid orders are listed (as not paid) until they expire.
+  const orders = await UserTicketModel.find({
+    ticketId: { $in: tiers.map((t) => t._id) },
+    "attendees.0": { $exists: true },
+    $or: [
+      { status: "paid" },
+      { status: "pending", expiresAt: { $gt: new Date() } },
+    ],
+  })
+    .sort({ purchasedAt: -1 })
+    .limit(5000)
+    .select("orderNo ticketId status phone purchasedAt attendees")
+    .lean();
+
+  res.json({
+    success: true,
+    event: { _id: event._id, name: event.name, fields: event.registrationForm?.fields ?? [] },
+    responses: orders.flatMap((order) =>
+      order.attendees.map((attendee, index) => ({
+        orderNo: order.orderNo,
+        person: index + 1,
+        of: order.attendees.length,
+        ticket: tierName.get(String(order.ticketId)) ?? "Ticket",
+        paid: order.status === "paid",
+        phone: order.phone || "",
+        date: order.purchasedAt,
+        answers: attendee.answers,
+      })),
+    ),
+  });
 });
 
 export const updateTicketStatus = async (req, res) => {

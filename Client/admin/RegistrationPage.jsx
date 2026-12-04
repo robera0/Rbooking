@@ -48,6 +48,7 @@ const FieldInput = ({
   className = "",
   style = {},
   children,
+  id,
 }) => (
   <div className="relative">
     {Icon && (
@@ -57,6 +58,7 @@ const FieldInput = ({
       />
     )}
     <input
+      id={id}
       type={type}
       name={name}
       value={value}
@@ -74,8 +76,9 @@ const FieldInput = ({
   </div>
 );
 
-const Label = ({ children }) => (
+const Label = ({ children, htmlFor }) => (
   <label
+    htmlFor={htmlFor}
     className="block text-[10px] font-black uppercase tracking-[0.2em] mb-2"
     style={{ color: "#c9a88a" }}
   >
@@ -448,7 +451,7 @@ const RegistrationPage = () => {
           >
             <LayoutDashboard className="w-6 h-6" style={{ color: "#FF7A00" }} />
           </div>
-          <h1 className="text-2xl font-black text-white">Admin Registration</h1>
+          <h1 className="text-2xl font-black text-white">Organizer Registration</h1>
           <p className="text-[13px]" style={{ color: "rgba(255,255,255,0.4)" }}>
             Create your admin account to manage events and tickets securely and
             professionally.
@@ -466,8 +469,8 @@ const RegistrationPage = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <Label>First Name *</Label>
-                <FieldInput
+                <Label htmlFor="registra-1">First Name *</Label>
+                <FieldInput id="registra-1"
                   icon={User}
                   name="firstName"
                   value={formData.firstName}
@@ -477,8 +480,8 @@ const RegistrationPage = () => {
                 />
               </div>
               <div>
-                <Label>Last Name *</Label>
-                <FieldInput
+                <Label htmlFor="registra-2">Last Name *</Label>
+                <FieldInput id="registra-2"
                   icon={User}
                   name="lastName"
                   value={formData.lastName}
@@ -488,8 +491,8 @@ const RegistrationPage = () => {
                 />
               </div>
               <div>
-                <Label>Email Address *</Label>
-                <FieldInput
+                <Label htmlFor="registra-3">Email Address *</Label>
+                <FieldInput id="registra-3"
                   icon={Mail}
                   type="email"
                   name="email"
@@ -500,8 +503,8 @@ const RegistrationPage = () => {
                 />
               </div>
               <div>
-                <Label>Phone Number *</Label>
-                <FieldInput
+                <Label htmlFor="registra-4">Phone Number *</Label>
+                <FieldInput id="registra-4"
                   icon={Phone}
                   type="tel"
                   name="phone"
@@ -514,13 +517,13 @@ const RegistrationPage = () => {
 
               {/* Password */}
               <div>
-                <Label>Password *</Label>
+                <Label htmlFor="registra-5">Password *</Label>
                 <div className="relative">
                   <Lock
                     className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none"
                     style={{ color: "#c9a88a" }}
                   />
-                  <input
+                  <input id="registra-5"
                     type={showPassword ? "text" : "password"}
                     name="password"
                     value={formData.password}
@@ -539,6 +542,7 @@ const RegistrationPage = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     className="absolute right-4 top-1/2 -translate-y-1/2"
                     style={{ color: "rgba(255,255,255,0.3)" }}
                   >
@@ -564,13 +568,13 @@ const RegistrationPage = () => {
 
               {/* Confirm Password */}
               <div>
-                <Label>Confirm Password *</Label>
+                <Label htmlFor="registra-6">Confirm Password *</Label>
                 <div className="relative">
                   <Lock
                     className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none"
                     style={{ color: "#c9a88a" }}
                   />
-                  <input
+                  <input id="registra-6"
                     type={showConfirmPassword ? "text" : "password"}
                     name="confirmPassword"
                     value={formData.confirmPassword}
@@ -603,6 +607,7 @@ const RegistrationPage = () => {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    aria-label={showConfirmPassword ? "Hide password" : "Show password"}
                     className="absolute right-4 top-1/2 -translate-y-1/2"
                     style={{ color: "rgba(255,255,255,0.3)" }}
                   >
@@ -636,8 +641,8 @@ const RegistrationPage = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="md:col-span-2">
-                <Label>Organization Name *</Label>
-                <FieldInput
+                <Label htmlFor="registra-7">Organization Name *</Label>
+                <FieldInput id="registra-7"
                   icon={Building2}
                   name="organizationName"
                   value={formData.organizationName}
@@ -720,8 +725,8 @@ const RegistrationPage = () => {
               </div>
               {/* 
            <div>
-                <Label>Business Registration Number</Label>
-                <FieldInput
+                <Label htmlFor="registra-8">Business Registration Number</Label>
+                <FieldInput id="registra-8"
                   icon={FileBadge2}
                   name="businessRegistrationNumber"
                   value={formData.businessRegistrationNumber}
@@ -737,8 +742,8 @@ const RegistrationPage = () => {
               </div>
 
               <div>
-                <Label>Tax ID / VAT</Label>
-                <FieldInput
+                <Label htmlFor="registra-9">Tax ID / VAT</Label>
+                <FieldInput id="registra-9"
                   icon={FileText}
                   name="taxId"
                   value={formData.taxId}
@@ -760,8 +765,8 @@ const RegistrationPage = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <Label>Country *</Label>
-                <select
+                <Label htmlFor="registra-10">Country *</Label>
+                <select id="registra-10"
                   name="country"
                   value={formData.country}
                   onChange={handleChange}
@@ -807,8 +812,8 @@ const RegistrationPage = () => {
               </div>
 
               <div>
-                <Label>Region / State *</Label>
-                <input
+                <Label htmlFor="registra-11">Region / State *</Label>
+                <input id="registra-11"
                   type="text"
                   name="region"
                   value={formData.region}
@@ -825,8 +830,8 @@ const RegistrationPage = () => {
               </div>
 
               <div>
-                <Label>City *</Label>
-                <input
+                <Label htmlFor="registra-12">City *</Label>
+                <input id="registra-12"
                   type="text"
                   name="city"
                   value={formData.city}
@@ -843,8 +848,8 @@ const RegistrationPage = () => {
               </div>
 
               <div>
-                <Label>Street Address *</Label>
-                <input
+                <Label htmlFor="registra-13">Street Address *</Label>
+                <input id="registra-13"
                   type="text"
                   name="streetAddress"
                   value={formData.streetAddress}
@@ -894,8 +899,8 @@ const RegistrationPage = () => {
 
                 {/* Account / Phone Number */}
                 <div className="flex-1 w-full">
-                  <Label>Account / Phone Number</Label>
-                  <FieldInput
+                  <Label htmlFor="registra-14">Account / Phone Number</Label>
+                  <FieldInput id="registra-14"
                     name="accountNumber"
                     value={currentPayment.accountNumber}
                     onChange={(e) =>
@@ -916,10 +921,10 @@ const RegistrationPage = () => {
 
                 {/* Account Holder Name (Maps to receiverName) */}
                 <div className="flex-1 w-full">
-                  <Label>
+                  <Label htmlFor="registra-15">
                     Account Holder Name (that appear in the account)
                   </Label>
-                  <FieldInput
+                  <FieldInput id="registra-15"
                     name="receiverName"
                     value={currentPayment.receiverName || ""}
                     onChange={(e) =>

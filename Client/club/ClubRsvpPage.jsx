@@ -459,6 +459,7 @@ function ClubRsvpPage() {
               value={clubSearch}
               onChange={(e) => setClubSearch(e.target.value)}
               placeholder="Search clubs by name, area or vibe..."
+              aria-label="Search clubs"
               className="w-full bg-[#0a0b0c] border border-white/[0.06] rounded-xl pl-10 pr-4 py-3 text-white text-sm focus:border-[#FF7A00]/50 outline-none transition-colors"
             />
           </div>

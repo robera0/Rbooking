@@ -35,7 +35,7 @@ export default function FilterChips({
                 : "border-white/[0.06] bg-white/[0.02] text-gray-400 hover:border-white/[0.12] hover:text-white",
             ].join(" ")}
           >
-            <span className="truncate">{isAll ? "All" : option.label}</span>
+            <span className="min-w-0 max-w-[11rem] truncate">{isAll ? "All" : option.label}</span>
 
             {typeof option.count === "number" ? (
               <span

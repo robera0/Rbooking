@@ -23,10 +23,11 @@ export const getWishlist = catchAsync(async (req, res) => {
 
   const wishlist = await whishListService.findOne(userId);
 
+  // Nothing saved yet is a normal, empty list, not an error.
   if (!wishlist) {
-    return res.status(404).json({
-      message: "Wishlist not found",
-    });
+    return res
+      .status(200)
+      .json({ success: true, wishlist: { userId, items: [] } });
   }
   const itemIdsToCache = (wishlist?.items || [])
     .map((item) => item?.eventId?._id?.toString())
@@ -52,81 +53,52 @@ export const getWishlist = catchAsync(async (req, res) => {
 
 /*  ADD TO WISHLIST  */
 
+// One entry per event, whichever ticket type the screen had selected.
 export const addWishlist = catchAsync(async (req, res, next) => {
+  const { eventId, ticketId } = req.body;
+  if (!mongoose.isValidObjectId(eventId) || !eventId) {
+    return next(new AppError("Event not found", 400));
+  }
   const userId = new mongoose.Types.ObjectId(req.user.id);
+  const item = {
+    eventId: new mongoose.Types.ObjectId(eventId),
+    ...(mongoose.isValidObjectId(ticketId) && ticketId
+      ? { ticketId: new mongoose.Types.ObjectId(ticketId) }
+      : {}),
+  };
 
-  const eventId = new mongoose.Types.ObjectId(req.body.eventId);
-
-  const ticketId = new mongoose.Types.ObjectId(req.body.ticketId);
-
-  const updatedWishlist = await whishListService.findOneAndUpdate(
+  await whishListService.findOneAndUpdate(
     { userId },
-
-    {
-      $addToSet: {
-        items: {
-          eventId,
-          ticketId,
-        },
-      },
-    },
-
-    {
-      new: true,
-      upsert: true,
-    },
+    { $setOnInsert: { userId } },
+    { upsert: true },
+  );
+  await whishListService.findOneAndUpdate(
+    { userId, "items.eventId": { $ne: item.eventId } },
+    { $push: { items: item } },
   );
 
-  try {
-    await clearWishListCache(userId);
-  } catch (error) {
-    console.log(
-      "Redis unavailable, wishlist cache not cleared:",
-      error.message,
-    );
-  }
-  res.status(200).json({
-    message: "Added to wishlist",
-    wishlist: updatedWishlist,
-  });
+  await clearWishListCache(userId);
+  const wishlist = await whishListService.findOne(userId);
+  res.status(200).json({ message: "Added to wishlist", wishlist });
 });
 
 /*  REMOVE FROM WISHLIST  */
 
+// Removes the event itself. (Removing by ticket type did nothing when the
+// event had been saved from a screen showing a different one.)
 export const removeWishlist = catchAsync(async (req, res, next) => {
+  const { eventId, ticketId } = req.body;
+  const match = mongoose.isValidObjectId(eventId) && eventId
+    ? { eventId: new mongoose.Types.ObjectId(eventId) }
+    : mongoose.isValidObjectId(ticketId) && ticketId
+      ? { ticketId: new mongoose.Types.ObjectId(ticketId) }
+      : null;
+  if (!match) return next(new AppError("Event not found", 400));
+
   const userId = new mongoose.Types.ObjectId(req.user.id);
+  await whishListService.findOneAndUpdate({ userId }, { $pull: { items: match } });
 
-  const ticketId = new mongoose.Types.ObjectId(req.body.ticketId);
-
-  const updatedWishlist = await whishListService.findOneAndUpdate(
-    { userId },
-
-    {
-      $pull: {
-        items: {
-          ticketId,
-        },
-      },
-    },
-
-    {
-      new: true,
-    },
-  );
-
-  if (!updatedWishlist) {
-    next(new AppError("whishlist not found", 404));
-  }
-  try {
-    await clearWishListCache(userId);
-  } catch (error) {
-    console.log(
-      "Redis unavailable, wishlist cache not cleared:",
-      error.message,
-    );
-  }
-  res.status(200).json({
-    message: "Removed from wishlist",
-    wishlist: updatedWishlist,
-  });
+  await clearWishListCache(userId);
+  const wishlist = await whishListService.findOne(userId);
+  res.status(200).json({ message: "Removed from wishlist", wishlist });
 });

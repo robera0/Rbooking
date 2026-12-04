@@ -337,7 +337,7 @@ const ViewTicket = () => {
                   </div>
                   <button
                     onClick={downloadQRCode}
-                    className="mt-2 text-[11px] font-medium text-[#FF7A00] hover:text-white transition-colors flex items-center gap-1.5"
+                    className="mt-1 min-h-11 px-3 text-[12px] font-medium text-[#FF7A00] hover:text-white transition-colors flex items-center gap-1.5"
                   >
                     <Download size={12} />
                     Download QR Code

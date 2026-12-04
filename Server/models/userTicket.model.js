@@ -115,6 +115,25 @@ const UserTicketSchema = new mongoose.Schema(
     commissionRate: { type: Number, default: null },
     commissionAmount: { type: Number, default: null },
 
+    // Answers to the event's form, one entry per ticket.
+    attendees: {
+      type: [
+        {
+          _id: false,
+          answers: [
+            {
+              _id: false,
+              fieldId: String,
+              label: String,
+              type: { type: String },
+              value: mongoose.Schema.Types.Mixed,
+            },
+          ],
+        },
+      ],
+      default: undefined,
+    },
+
     // People who entered one by one with their own seat QR.
     seatCheckIns: {
       type: [

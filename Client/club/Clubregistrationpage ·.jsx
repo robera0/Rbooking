@@ -73,6 +73,7 @@ const FieldInput = ({
   className = "",
   style = {},
   children,
+  id,
 }) => (
   <div className="relative">
     {Icon && (
@@ -82,6 +83,7 @@ const FieldInput = ({
       />
     )}
     <input
+      id={id}
       type={type}
       name={name}
       value={value}
@@ -100,8 +102,9 @@ const FieldInput = ({
   </div>
 );
 
-const Label = ({ children }) => (
+const Label = ({ children, htmlFor }) => (
   <label
+    htmlFor={htmlFor}
     className="block text-[10px] font-black uppercase tracking-[0.2em] mb-2"
     style={{ color: "#c9a88a" }}
   >
@@ -132,8 +135,9 @@ const SectionHeading = ({ icon: Icon, number, title }) => (
   </div>
 );
 
-const TimeInput = ({ value, onChange }) => (
+const TimeInput = ({ value, onChange, label = "Opening or closing time" }) => (
   <input
+    aria-label={label}
     type="time"
     value={value}
     onChange={(e) => onChange(e.target.value)}
@@ -144,9 +148,10 @@ const TimeInput = ({ value, onChange }) => (
   />
 );
 
-const Toggle = ({ checked, onChange }) => (
+const Toggle = ({ checked, onChange, label = "Open on this day" }) => (
   <button
     type="button"
+    aria-label={label}
     role="switch"
     aria-checked={checked}
     onClick={() => onChange(!checked)}
@@ -528,8 +533,8 @@ const ClubOwnerRegistrationPage = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <Label>First Name *</Label>
-                <FieldInput
+                <Label htmlFor="clubregi-1">First Name *</Label>
+                <FieldInput id="clubregi-1"
                   icon={User}
                   name="firstName"
                   value={formData.firstName}
@@ -539,8 +544,8 @@ const ClubOwnerRegistrationPage = () => {
                 />
               </div>
               <div>
-                <Label>Last Name *</Label>
-                <FieldInput
+                <Label htmlFor="clubregi-2">Last Name *</Label>
+                <FieldInput id="clubregi-2"
                   icon={User}
                   name="lastName"
                   value={formData.lastName}
@@ -550,8 +555,8 @@ const ClubOwnerRegistrationPage = () => {
                 />
               </div>
               <div>
-                <Label>Email Address *</Label>
-                <FieldInput
+                <Label htmlFor="clubregi-3">Email Address *</Label>
+                <FieldInput id="clubregi-3"
                   icon={Mail}
                   type="email"
                   name="email"
@@ -562,8 +567,8 @@ const ClubOwnerRegistrationPage = () => {
                 />
               </div>
               <div>
-                <Label>Phone Number *</Label>
-                <FieldInput
+                <Label htmlFor="clubregi-4">Phone Number *</Label>
+                <FieldInput id="clubregi-4"
                   icon={Phone}
                   type="tel"
                   name="phone"
@@ -576,13 +581,13 @@ const ClubOwnerRegistrationPage = () => {
 
               {/* Password */}
               <div>
-                <Label>Password *</Label>
+                <Label htmlFor="clubregi-5">Password *</Label>
                 <div className="relative">
                   <Lock
                     className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none"
                     style={{ color: "#c9a88a" }}
                   />
-                  <input
+                  <input id="clubregi-5"
                     type={showPassword ? "text" : "password"}
                     name="password"
                     value={formData.password}
@@ -627,13 +632,13 @@ const ClubOwnerRegistrationPage = () => {
 
               {/* Confirm Password */}
               <div>
-                <Label>Confirm Password *</Label>
+                <Label htmlFor="clubregi-6">Confirm Password *</Label>
                 <div className="relative">
                   <Lock
                     className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none"
                     style={{ color: "#c9a88a" }}
                   />
-                  <input
+                  <input id="clubregi-6"
                     type={showConfirmPassword ? "text" : "password"}
                     name="confirmPassword"
                     value={formData.confirmPassword}
@@ -700,8 +705,8 @@ const ClubOwnerRegistrationPage = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <Label>Club Name *</Label>
-                <FieldInput
+                <Label htmlFor="clubregi-7">Club Name *</Label>
+                <FieldInput id="clubregi-7"
                   icon={Building2}
                   name="clubName"
                   value={formData.clubName}
@@ -711,8 +716,8 @@ const ClubOwnerRegistrationPage = () => {
                 />
               </div>
               <div>
-                <Label>Club Contact Phone *</Label>
-                <FieldInput
+                <Label htmlFor="clubregi-8">Club Contact Phone *</Label>
+                <FieldInput id="clubregi-8"
                   icon={Phone}
                   type="tel"
                   name="contactPhone"
@@ -730,8 +735,8 @@ const ClubOwnerRegistrationPage = () => {
               </div>
 
               <div className="md:col-span-2">
-                <Label>Description</Label>
-                <textarea
+                <Label htmlFor="clubregi-9">Description</Label>
+                <textarea id="clubregi-9"
                   name="description"
                   value={formData.description}
                   onChange={handleChange}
@@ -821,8 +826,8 @@ const ClubOwnerRegistrationPage = () => {
                 />
               </div>
               <div>
-                <Label>Region / State *</Label>
-                <FieldInput
+                <Label htmlFor="clubregi-10">Region / State *</Label>
+                <FieldInput id="clubregi-10"
                   name="region"
                   value={formData.region}
                   onChange={handleChange}
@@ -831,8 +836,8 @@ const ClubOwnerRegistrationPage = () => {
                 />
               </div>
               <div>
-                <Label>City *</Label>
-                <FieldInput
+                <Label htmlFor="clubregi-11">City *</Label>
+                <FieldInput id="clubregi-11"
                   name="city"
                   value={formData.city}
                   onChange={handleChange}
@@ -841,8 +846,8 @@ const ClubOwnerRegistrationPage = () => {
                 />
               </div>
               <div>
-                <Label>Street Address *</Label>
-                <FieldInput
+                <Label htmlFor="clubregi-12">Street Address *</Label>
+                <FieldInput id="clubregi-12"
                   name="streetAddress"
                   value={formData.streetAddress}
                   onChange={handleChange}
@@ -983,8 +988,8 @@ const ClubOwnerRegistrationPage = () => {
             {formData.acceptsReservations && (
               <>
                 <div className="max-w-xs">
-                  <Label>Hold Time (minutes)</Label>
-                  <FieldInput
+                  <Label htmlFor="clubregi-13">Hold Time (minutes)</Label>
+                  <FieldInput id="clubregi-13"
                     type="number"
                     min={1}
                     name="holdMinutes"
@@ -1016,8 +1021,8 @@ const ClubOwnerRegistrationPage = () => {
                     </div>
 
                     <div className="flex-1 w-full">
-                      <Label>Account / Phone Number</Label>
-                      <FieldInput
+                      <Label htmlFor="clubregi-14">Account / Phone Number</Label>
+                      <FieldInput id="clubregi-14"
                         name="accountNumber"
                         value={currentPayment.accountNumber}
                         onChange={(e) =>
@@ -1031,8 +1036,8 @@ const ClubOwnerRegistrationPage = () => {
                     </div>
 
                     <div className="flex-1 w-full">
-                      <Label>Account Holder Name</Label>
-                      <FieldInput
+                      <Label htmlFor="clubregi-15">Account Holder Name</Label>
+                      <FieldInput id="clubregi-15"
                         name="receiverName"
                         value={currentPayment.receiverName}
                         onChange={(e) =>

@@ -56,7 +56,7 @@ const Dashboard = () => {
       <div className="flex flex-wrap flex-col md:flex-row gap-6">
         <Cards
           header="Net revenue"
-          num={stats?.revenue?.totalEarnings || "0"}
+          num={`${Number(stats?.revenue?.totalEarnings || 0).toLocaleString()} ETB`}
           bg="bg-[#E5E4FF]/10"
           topicons={
             <Users strokeWidth={2.5} className="w-6 h-6 text-[#8280FF]" />
