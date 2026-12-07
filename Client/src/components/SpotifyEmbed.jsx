@@ -14,8 +14,14 @@ import {
 // button (a plain iframe cannot be clicked from outside its origin).
 
 // Renders nothing unless both values are valid. The src/uri is always built
-// from the validated type + id, never from an organizer's raw pasted URL.
-const SpotifyEmbed = ({ spotifyType, spotifyId, label = "Soundtrack", glow = false, hidden = false }) => {
+// from the validated type + id, nso ever from an organizer's raw pasted URL.
+const SpotifyEmbed = ({
+  spotifyType,
+  spotifyId,
+  label = "Soundtrack",
+  glow = false,
+  hidden = false,
+}) => {
   const embedUrl = buildSpotifyEmbedUrl(spotifyType, spotifyId);
   const type = String(spotifyType).toLowerCase();
   const height = type === "track" ? 152 : 352;
@@ -52,8 +58,27 @@ const SpotifyEmbed = ({ spotifyType, spotifyId, label = "Soundtrack", glow = fal
             return;
           }
           controllerRef.current = controller;
+          // Spotify reports the end of a track as position === duration with
+          // isPaused still false, so loop by restarting from the top. The
+          // guard stops the repeated end events from restarting again.
+          let endingHandled = false;
           controller.addListener("playback_update", (event) => {
-            setSpotifyPlaying(type, spotifyId, !event.data.isPaused);
+            const { isPaused, position, duration, isBuffering } =
+              event.data || {};
+            const atEnd =
+              duration > 0 && position >= duration - 250 && !isBuffering;
+            if (atEnd) {
+              if (!endingHandled) {
+                endingHandled = true;
+                controller.restart?.();
+                setSpotifyPlaying(type, spotifyId, true);
+              }
+              return;
+            }
+            if (duration > 0 && position < duration - 2000) {
+              endingHandled = false;
+            }
+            setSpotifyPlaying(type, spotifyId, !isPaused);
           });
           registerSpotifyController(type, spotifyId, controller);
           setReady(true);
@@ -104,7 +129,11 @@ const SpotifyEmbed = ({ spotifyType, spotifyId, label = "Soundtrack", glow = fal
           <div className="flex items-center gap-2">
             <span className="h-4 w-[3px] rounded-full bg-[#FF7A00]" />
             <span
-              className={`text-[#FF7A00] ${glow ? "text-[10px] font-extrabold uppercase tracking-[0.2em]" : "text-[11px] font-bold uppercase tracking-[0.24em]"}`}
+              className={`text-[#FF7A00] ${
+                glow
+                  ? "text-[10px] font-extrabold uppercase tracking-[0.2em]"
+                  : "text-[11px] font-bold uppercase tracking-[0.24em]"
+              }`}
             >
               {label}
             </span>

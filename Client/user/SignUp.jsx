@@ -6,14 +6,90 @@ import {
   EyeOff,
   ShieldCheck,
   ArrowLeft,
+  ArrowRight,
+  Building2,
 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import toast from "react-hot-toast";
 import { useService } from "@/Context/ServiceContext";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import api from "../src/Context/api/api.config";
+
+// Staggered entrance for the "how would you like to use Paysso?" cards.
+const enter = (delay = 0) => ({
+  initial: { opacity: 0, y: 18 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -10 },
+  transition: { duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] },
+});
+
+// The three sign-up paths as a set of tilted, colourful cards.
+const ROLE_CARDS = [
+  {
+    id: "user",
+    icon: User,
+    title: "As a User",
+    description:
+      "Discover events worth leaving the house for, and book your tickets in seconds.",
+    action: "Start exploring",
+    card: "bg-[#FFC43D] text-[#1B1B1B]",
+    chip: "bg-[#1B1B1B] text-[#FFC43D]",
+    muted: "text-[#1B1B1B]/65",
+    button: "bg-[#1B1B1B] text-[#FFC43D]",
+    rotate: -2,
+  },
+  {
+    id: "organizer",
+    icon: ShieldCheck,
+    title: "As an Organizer",
+    description:
+      "Create your own events, sell tickets and keep every night running smoothly.",
+    action: "Create events",
+    card: "bg-[#4A0E3F] text-[#FFF4E6]",
+    chip: "bg-[#FFC43D] text-[#4A0E3F]",
+    muted: "text-[#FFF4E6]/65",
+    button: "bg-[#FFC43D] text-[#4A0E3F]",
+    rotate: 1,
+  },
+  {
+    id: "club",
+    icon: Building2,
+    title: "As Club Owner",
+    description:
+      "Run your club, guest lists and reservations from one easy place.",
+    action: "Manage club",
+    card: "bg-[#FF4B21] text-white",
+    chip: "bg-[#FFC43D] text-[#FF4B21]",
+    muted: "text-white/75",
+    button: "bg-[#4A0E3F] text-white",
+    rotate: -1,
+  },
+];
+
+const enterCard = (delay, rotate) => ({
+  initial: { opacity: 0, y: 26, rotate },
+  animate: { opacity: 1, y: 0, rotate },
+  exit: { opacity: 0, y: -10, rotate },
+  transition: { duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] },
+});
+
+// Same field treatment as the login screen, so the two flows feel identical.
+const signupFieldStyle = {
+  background: "rgba(10,11,13,0.85)",
+  border: "1px solid rgba(255,255,255,0.16)",
+  backdropFilter: "blur(12px)",
+  caretColor: "#FF7A00",
+};
+const focusField = (e) =>
+  (e.target.style.borderColor = "rgba(255,122,0,0.5)");
+const blurField = (e) =>
+  (e.target.style.borderColor = "rgba(255,255,255,0.16)");
+const fieldLabelClass =
+  "text-[10px] font-black uppercase tracking-[0.2em] ml-0.5";
+const fieldLabelStyle = { color: "#F0D6B8" };
 
 const SignUp = () => {
   const navigate = useNavigate();
@@ -45,6 +121,12 @@ const SignUp = () => {
 
   const handleClubSelect = () => {
     navigate("/club/register");
+  };
+
+  const handleRole = (role) => {
+    if (role === "user") setRoleSelection("user");
+    else if (role === "organizer") handleAdminSelect();
+    else handleClubSelect();
   };
 
   const registerUserMutation = useMutation({
@@ -91,231 +173,289 @@ const SignUp = () => {
     });
   };
 
-  // If role is not selected, show the two cards
-  if (!roleSelection) {
-    return (
-      <div className="w-full flex flex-col items-center pt-8 px-6">
-        <div className="text-white w-full flex flex-col items-center justify-center mb-10">
-          <h1 className="text-2xl font-semibold mb-2">Join Paysso</h1>
-          <p className="text-[#808080] text-center text-sm">
-            How would you like to use our platform?
-          </p>
-        </div>
-
-        <div className="w-full space-y-4">
-          <button
-            onClick={() => setRoleSelection("user")}
-            className="w-full bg-[#323232] hover:bg-[#404040] transition-colors border border-transparent hover:border-[#FF7800] p-6 rounded-2xl flex items-center space-x-4 group text-left"
-          >
-            <div className="bg-[#1C1F22] p-4 rounded-full group-hover:text-[#FF7800] text-gray-400 transition-colors">
-              <User className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-white font-semibold text-lg">As a User</h2>
-              <p className="text-[#808080] text-sm mt-1">
-                Discover and book tickets for amazing events.
-              </p>
-            </div>
-          </button>
-
-          <button
-            onClick={handleAdminSelect}
-            className="w-full bg-[#323232] hover:bg-[#404040] transition-colors border border-transparent hover:border-[#FF7800] p-6 rounded-2xl flex items-center space-x-4 group text-left"
-          >
-            <div className="bg-[#1C1F22] p-4 rounded-full group-hover:text-[#FF7800] text-gray-400 transition-colors">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-white font-semibold text-lg">As an Organizer</h2>
-              <p className="text-[#808080] text-sm mt-1">
-                Create and manage your own events and tickets.
-              </p>
-            </div>
-          </button>
-
-          {/*Club */}
-          <button
-            onClick={handleClubSelect}
-            className="w-full bg-[#323232] hover:bg-[#404040] transition-colors border border-transparent hover:border-[#FF7800] p-6 rounded-2xl flex items-center space-x-4 group text-left"
-          >
-            <div className="bg-[#1C1F22] p-4 rounded-full group-hover:text-[#FF7800] text-gray-400 transition-colors">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-white font-semibold text-lg">
-                As Club Owner
-              </h2>
-              <p className="text-[#808080] text-sm mt-1">
-                Create and manage your own events and tickets.
-              </p>
-            </div>
-          </button>
-        </div>
-
-        <div className="mt-8">
-          <p className="text-[#808080] text-sm">
-            Already have an account?{" "}
-            <button
-              onClick={() => navigate("/login")}
-              className="text-[#FF8D28] font-semibold cursor-pointer hover:underline"
-            >
-              Login
-            </button>
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // If user is selected, show the User Registration Form
   return (
-    <>
-      <div className="text-white w-full h-[98px] flex flex-col items-center justify-center pt-8 relative">
-        <button
-          onClick={() => setRoleSelection(null)}
-          className="absolute left-6 top-8 text-gray-400 hover:text-white transition-colors"
-          title="Back to selection"
-          aria-label="Back to selection"
+    <AnimatePresence mode="wait">
+      {/* ── ROLE CHOOSER ── */}
+      {!roleSelection ? (
+        <motion.div
+          key="roles"
+          className="flex w-full flex-col items-center px-6 pt-6"
+          {...enter(0.05)}
         >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <h1 className="text-2xl font-semibold">User Sign Up</h1>
-        <p className="text-[#808080] mt-1 text-sm">
-          Already have an account ?{" "}
-          <span>
+          <motion.div
+            className="flex w-full flex-col items-center justify-center text-white"
+            {...enter(0.12)}
+          >
+            <h1 className="mb-2 text-2xl font-semibold">Join Paysso</h1>
+            <p className="text-center text-sm text-[#B5B5B5]">
+              How would you like to use our platform?
+            </p>
+          </motion.div>
+
+          <div className="mt-8 flex w-full max-w-[900px] flex-col items-center gap-4 sm:flex-row sm:items-stretch sm:justify-center sm:gap-5">
+            {ROLE_CARDS.map((role, cardIndex) => {
+              const Icon = role.icon;
+              return (
+                <motion.button
+                  key={role.id}
+                  type="button"
+                  onClick={() => handleRole(role.id)}
+                  whileHover={{
+                    y: -10,
+                    rotate: 0,
+                    transition: { duration: 0.25, delay: 0 },
+                  }}
+                  whileTap={{
+                    scale: 0.98,
+                    transition: { duration: 0.1, delay: 0 },
+                  }}
+                  {...enterCard(0.2 + cardIndex * 0.1, role.rotate)}
+                  className={`flex min-h-[320px] w-full max-w-[320px] flex-col rounded-[1.75rem] p-6 text-left shadow-[0_25px_50px_-25px_rgba(0,0,0,0.9)] lg:w-[170px] xl:w-[230px] ${role.card}`}
+                >
+                  <span
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${role.chip}`}
+                  >
+                    <Icon className="h-5 w-5" strokeWidth={2.4} />
+                  </span>
+
+                  <h2 className="mt-10 font-serif text-[26px] leading-[1.1]">
+                    {role.title}
+                  </h2>
+                  <p className={`mt-3 text-[12px] leading-relaxed ${role.muted}`}>
+                    {role.description}
+                  </p>
+
+                  <span
+                    className={`mt-auto inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-[11px] font-bold ${role.button}`}
+                  >
+                    {role.action}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+
+          <motion.div className="mt-8" {...enter(0.5)}>
+            <p className="text-[#808080] text-sm">
+              Already have an account?{" "}
+              <button
+                onClick={() => navigate("/login")}
+                className="text-[#FF8D28] font-semibold cursor-pointer hover:underline"
+              >
+                Login
+              </button>
+            </p>
+          </motion.div>
+        </motion.div>
+      ) : (
+        /* ── USER REGISTRATION FORM ── */
+        <motion.div
+          key="user-form"
+          className="mx-auto w-full max-w-[440px]"
+          {...enter(0.05)}
+        >
+          <div className="text-white w-full h-[98px] flex flex-col items-center justify-center pt-8 relative">
             <button
-              onClick={() => navigate("/login")}
-              className="text-[#FF8D28] font-semibold cursor-pointer"
+              onClick={() => setRoleSelection(null)}
+              className="absolute left-6 top-8 text-gray-400 hover:text-white transition-colors"
+              title="Back to selection"
+              aria-label="Back to selection"
             >
-              Login
+              <ArrowLeft className="w-5 h-5" />
             </button>
-          </span>
-        </p>
-      </div>
+            <h1 className="text-2xl font-semibold">User Sign Up</h1>
+            <p className="text-[#808080] mt-1 text-sm">
+              Already have an account ?{" "}
+              <span>
+                <button
+                  onClick={() => navigate("/login")}
+                  className="text-[#FF8D28] font-semibold cursor-pointer"
+                >
+                  Login
+                </button>
+              </span>
+            </p>
+          </div>
 
-      <form onSubmit={handleSubmit} className="px-6 w-full space-y-6 mt-4">
-        {/* fullname */}
-        <div className="relative flex items-center justify-center">
-          <span className="absolute left-4">
-            <User className="text-[#808080] w-5 h-5" />
-          </span>
-          <input
-            name="fullname"
-            value={formData.fullname}
-            onChange={handleChange}
-            className="placeholder-[#808080] placeholder:text-sm text-white w-full bg-[#323232] pl-12 h-12 rounded-xl outline-none border border-transparent focus:border-[#FF7800]"
-            placeholder="Enter your full name"
-            type="text"
-            required
-          />
-        </div>
-
-        {/* email */}
-        <div className="relative flex items-center justify-center">
-          <span className="absolute left-4">
-            <Mail className="text-[#808080] w-5 h-5" />
-          </span>
-          <input
-            name="email"
-            value={formData.email}
-            onChange={handleChange}
-            className="placeholder-[#808080] placeholder:text-sm text-white w-full bg-[#323232] pl-12 h-12 rounded-xl outline-none border border-transparent focus:border-[#FF7800]"
-            placeholder="Enter your email"
-            type="email"
-            required
-          />
-        </div>
-
-        {/* password */}
-        <div className="relative flex items-center justify-center">
-          <span className="absolute left-4">
-            <Lock className="w-5 h-5 text-[#808080]" />
-          </span>
-          <input
-            name="password"
-            value={formData.password}
-            onChange={handleChange}
-            className="placeholder-[#808080] placeholder:text-sm text-white w-full bg-[#323232] pl-12 pr-12 h-12 rounded-xl outline-none border border-transparent focus:border-[#FF7800]"
-            placeholder="Enter your password"
-            type={showPassword ? "text" : "password"}
-            required
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute right-4 cursor-pointer"
+          <form
+            onSubmit={handleSubmit}
+            className="flex w-full flex-col gap-4 rounded-[1.75rem] border border-white/[0.09] p-5 sm:p-6"
+            style={{
+              background: "rgba(12,13,15,0.78)",
+              backdropFilter: "blur(24px)",
+              boxShadow: "0 20px 50px -30px rgba(0,0,0,0.9)",
+            }}
           >
-            {showPassword ? (
-              <Eye className="w-4 h-4 text-[#808080] hover:text-white" />
-            ) : (
-              <EyeOff className="w-4 h-4 text-[#808080] hover:text-white" />
-            )}
-          </button>
-        </div>
+            {/* full name */}
+            <div className="flex flex-col gap-2">
+              <label htmlFor="signup-fullname" className={fieldLabelClass} style={fieldLabelStyle}>
+                Full name
+              </label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2">
+                  <User className="h-5 w-5 text-white/60" />
+                </span>
+                <input
+                  id="signup-fullname"
+                  name="fullname"
+                  value={formData.fullname}
+                  onChange={handleChange}
+                  placeholder="Enter your full name"
+                  type="text"
+                  required
+                  className="h-12 w-full pl-12 pr-4 rounded-xl text-sm font-medium text-white outline-none transition-all placeholder:text-white/50"
+                  style={signupFieldStyle}
+                  onFocus={focusField}
+                  onBlur={blurField}
+                />
+              </div>
+            </div>
 
-        {/* confirm password */}
-        <div className="relative flex items-center justify-center">
-          <span className="absolute left-4">
-            <Lock className="w-5 h-5 text-[#808080]" />
-          </span>
-          <input
-            name="confirmPassword"
-            value={formData.confirmPassword}
-            onChange={handleChange}
-            className="placeholder-[#808080] placeholder:text-sm text-white w-full bg-[#323232] pl-12 pr-12 h-12 rounded-xl outline-none border border-transparent focus:border-[#FF7800]"
-            placeholder="Confirm your password"
-            type={showConfirmPassword ? "text" : "password"}
-            required
-          />
-          <button
-            type="button"
-            onClick={() => setShowConfirmPassword((prev) => !prev)}
-            className="absolute right-4 cursor-pointer"
-          >
-            {showConfirmPassword ? (
-              <Eye className="w-4 h-4 text-[#808080] hover:text-white" />
-            ) : (
-              <EyeOff className="w-4 h-4 text-[#808080] hover:text-white" />
-            )}
-          </button>
-        </div>
+            {/* email */}
+            <div className="flex flex-col gap-2">
+              <label htmlFor="signup-email" className={fieldLabelClass} style={fieldLabelStyle}>
+                Email
+              </label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2">
+                  <Mail className="h-5 w-5 text-white/60" />
+                </span>
+                <input
+                  id="signup-email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  placeholder="Enter your email"
+                  type="email"
+                  required
+                  className="h-12 w-full pl-12 pr-4 rounded-xl text-sm font-medium text-white outline-none transition-all placeholder:text-white/50"
+                  style={signupFieldStyle}
+                  onFocus={focusField}
+                  onBlur={blurField}
+                />
+              </div>
+            </div>
 
-        {formData.confirmPassword &&
-          formData.password !== formData.confirmPassword && (
-            <p className="text-xs text-red-400 -mt-4">Passwords do not match</p>
-          )}
+            {/* password */}
+            <div className="flex flex-col gap-2">
+              <label htmlFor="signup-password" className={fieldLabelClass} style={fieldLabelStyle}>
+                Password
+              </label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2">
+                  <Lock className="h-5 w-5 text-white/60" />
+                </span>
+                <input
+                  id="signup-password"
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="Enter your password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  className="h-12 w-full pl-12 pr-14 rounded-xl text-sm font-medium text-white outline-none transition-all placeholder:text-white/50"
+                  style={signupFieldStyle}
+                  onFocus={focusField}
+                  onBlur={blurField}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-white/50 hover:text-white"
+                >
+                  {showPassword ? (
+                    <Eye className="h-4 w-4" />
+                  ) : (
+                    <EyeOff className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
 
-        {/* remember me box */}
-        <div className="w-full flex justify-between items-center text-[#b3b3b3] mt-2">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              name="rememberMe"
-              checked={formData.rememberMe}
-              onChange={handleChange}
-              className="w-4 h-4 accent-[#FF8D28] rounded"
-            />
-            <span className="text-sm font-semibold text-[#b3b3b3]">
-              Remember me
-            </span>
-          </label>
-        </div>
+            {/* confirm password */}
+            <div className="flex flex-col gap-2">
+              <label htmlFor="signup-confirm" className={fieldLabelClass} style={fieldLabelStyle}>
+                Confirm password
+              </label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2">
+                  <Lock className="h-5 w-5 text-white/60" />
+                </span>
+                <input
+                  id="signup-confirm"
+                  name="confirmPassword"
+                  value={formData.confirmPassword}
+                  onChange={handleChange}
+                  placeholder="Confirm your password"
+                  type={showConfirmPassword ? "text" : "password"}
+                  required
+                  className="h-12 w-full pl-12 pr-14 rounded-xl text-sm font-medium text-white outline-none transition-all placeholder:text-white/50"
+                  style={signupFieldStyle}
+                  onFocus={focusField}
+                  onBlur={blurField}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-white/50 hover:text-white"
+                >
+                  {showConfirmPassword ? (
+                    <Eye className="h-4 w-4" />
+                  ) : (
+                    <EyeOff className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
 
-        <div className="w-full flex justify-center pt-2">
-          <button
-            type="submit"
-            disabled={registerUserMutation.isPending}
-            className="flex items-center justify-center bg-[#FF7800] hover:bg-[#ff8c28] transition-colors text-white w-full h-12 text-md font-semibold rounded-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {registerUserMutation.isPending ? (
-              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            ) : (
-              "Sign Up"
-            )}
-          </button>
-        </div>
-      </form>
-    </>
+            {formData.confirmPassword &&
+              formData.password !== formData.confirmPassword && (
+                <p className="-mt-2 text-xs text-red-400">
+                  Passwords do not match
+                </p>
+              )}
+
+            {/* remember me */}
+            <label className="flex cursor-pointer items-center gap-2.5 px-0.5">
+              <input
+                type="checkbox"
+                name="rememberMe"
+                checked={formData.rememberMe}
+                onChange={handleChange}
+                className="h-4 w-4 rounded"
+                style={{ accentColor: "#FF7A00" }}
+              />
+              <span className="text-[11px] font-semibold" style={{ color: "#D8C3AE" }}>
+                Remember me
+              </span>
+            </label>
+
+            {/* submit */}
+            <button
+              type="submit"
+              disabled={registerUserMutation.isPending}
+              className="flex w-full items-center justify-center gap-3 py-4 rounded-2xl font-black text-base transition-all active:scale-[0.97] disabled:opacity-50"
+              style={{
+                background: "#FF7A00",
+                color: "#000",
+              }}
+            >
+              {registerUserMutation.isPending ? (
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-black/30 border-t-black" />
+              ) : (
+                <>
+                  Sign Up
+                  <ArrowRight size={18} strokeWidth={3} />
+                </>
+              )}
+            </button>
+          </form>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };
 
