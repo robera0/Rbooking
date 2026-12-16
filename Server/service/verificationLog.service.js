@@ -2,9 +2,8 @@ import fs from "fs";
 import path from "path";
 import { Event } from "../models/events.model.js";
 import { UserModel } from "../models/user.model.js";
+import { logDirectory } from "../utils/logger.js";
 
-const LOG_DIR = path.join(process.cwd(), "logs");
-const LOG_FILE = path.join(LOG_DIR, "ticket-verification-failures.log");
 
 // One JSON object per line. Never throws: a logging problem must not change
 // what the user sees from the verify endpoint.
@@ -44,8 +43,12 @@ export const logVerificationFailure = async ({
       details,
     };
 
-    await fs.promises.mkdir(LOG_DIR, { recursive: true });
-    await fs.promises.appendFile(LOG_FILE, JSON.stringify(entry) + "\n");
+    const dir = logDirectory();
+    await fs.promises.mkdir(dir, { recursive: true });
+    await fs.promises.appendFile(
+      path.join(dir, "ticket-verification-failures.log"),
+      JSON.stringify(entry) + "\n",
+    );
   } catch (err) {
     console.error("Failed to write verification failure log:", err.message);
   }

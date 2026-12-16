@@ -15,6 +15,7 @@ import {
   Search,
 } from "lucide-react";
 import { loadFloorPlan } from "../src/lib/clubFloorPlan";
+import { tx } from "@/i18n";
 
 /* ------------------------------------------------------------------ */
 /* Data (mock). Prices are in ETB.                                     */
@@ -129,19 +130,19 @@ const clubOptions = [
 ];
 
 const steps = [
-  { id: "explore", label: "Venue" },
-  { id: "floor", label: "Table" },
-  { id: "checkout", label: "Payment" },
+  { id: "explore", label: tx("Venue") },
+  { id: "floor", label: tx("Table") },
+  { id: "checkout", label: tx("Payment") },
 ];
 
 const paymentMethods = [
-  { id: "telebirr", label: "Telebirr", hint: "Pay with receipt link" },
-  { id: "cbe", label: "CBE Birr", hint: "Mobile wallet" },
-  { id: "card", label: "Bank card", hint: "Visa / Mastercard" },
+  { id: "telebirr", label: tx("Telebirr"), hint: tx("Pay with receipt link") },
+  { id: "cbe", label: "CBE Birr", hint: tx("Mobile wallet") },
+  { id: "card", label: tx("Bank card"), hint: "Visa / Mastercard" },
 ];
 
 const RESERVATION_FEE = 180;
-const etb = (n) => `ETB ${Number(n).toLocaleString("en-US")}`;
+const etb = (n) => tx("ETB {amount}", { amount: Number(n).toLocaleString("en-US") });
 
 /* ------------------------------------------------------------------ */
 /* Small shared pieces                                                 */
@@ -289,18 +290,18 @@ function ClubRsvpPage() {
 
   const goNext = () => {
     if (activeTab === "explore" && partySize < 1) {
-      toast.error("Enter at least 1 guest in party size");
+      toast.error(tx("Enter at least 1 guest in party size"));
       return;
     }
     if (activeTab === "floor" && !tableFits) {
       toast.error(
-        `Seat ${selectedTable} seats ${selectedSeat?.seats}. Pick a bigger one.`,
+        tx("Seat {seat} seats {count}. Pick a bigger one.", { seat: selectedTable, count: selectedSeat?.seats }),
       );
       return;
     }
     if (isLast) {
       if (!customer.name.trim() || !customer.phone.trim()) {
-        toast.error("Enter your name and phone to complete payment");
+        toast.error(tx("Enter your name and phone to complete payment"));
         return;
       }
       if (!showVerify) {
@@ -309,7 +310,7 @@ function ClubRsvpPage() {
         return;
       }
       if (!receiptLink.trim()) {
-        toast.error("Paste your payment receipt link to verify");
+        toast.error(tx("Paste your payment receipt link to verify"));
         return;
       }
       handleReserve();
@@ -325,12 +326,12 @@ function ClubRsvpPage() {
 
   const handleReserve = () => {
     if (!tableFits) {
-      toast.error("Choose a seat that fits your party first");
+      toast.error(tx("Choose a seat that fits your party first"));
       setActiveTab("floor");
       return;
     }
     if (!customer.name.trim() || !customer.phone.trim()) {
-      toast.error("Enter your name and phone to complete payment");
+      toast.error(tx("Enter your name and phone to complete payment"));
       setActiveTab("checkout");
       return;
     }
@@ -354,7 +355,7 @@ function ClubRsvpPage() {
       seatName: selectedSeat?.name || selectedTable,
       seatType: selectedSeat?.type ?? "table",
       privacy: selectedSeat?.privacy ?? "shared",
-      pass: selectedSeat?.privacy === "private" ? "Private" : "Shared",
+      pass: selectedSeat?.privacy === "private" ? tx("Private") : tx("Shared"),
       passPrice: etb(selectedSeat?.price ?? 0),
       guests: partySize,
       customerName: customer.name.trim(),
@@ -390,7 +391,7 @@ function ClubRsvpPage() {
     );
 
     toast.success(
-      `Payment verified! Your RSVP QR is ready.`,
+      tx("Payment verified! Your RSVP QR is ready."),
       { duration: 2500, position: "top-center" },
     );
 
@@ -429,21 +430,20 @@ function ClubRsvpPage() {
               size={15}
               className="group-hover:-translate-x-0.5 transition-transform"
             />
-            Back
+            {tx("Back")}
           </button>
         </div>
 
         {/* Header */}
         <header className="mb-6">
           <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[#FF7A00]">
-            Club RSVP
+            {tx("Club RSVP")}
           </p>
           <h1 className="mt-2 text-3xl md:text-5xl font-black uppercase tracking-[-0.04em]">
-            Reserve your <span className="text-[#FF7A00]">seat</span>
+            {tx("Reserve your")} <span className="text-[#FF7A00]">{tx("seat")}</span>
           </h1>
           <p className="mt-2 text-[13px] text-[#6b7280]">
-            Pick the best clubs, choose your spot on the floor, and complete the
-            payment.
+            {tx("Pick the best clubs, choose your spot on the floor, and complete the payment.")}
           </p>
         </header>
 
@@ -458,14 +458,14 @@ function ClubRsvpPage() {
               type="text"
               value={clubSearch}
               onChange={(e) => setClubSearch(e.target.value)}
-              placeholder="Search clubs by name, area or vibe..."
-              aria-label="Search clubs"
+              placeholder={tx("Search clubs by name, area or vibe...")}
+              aria-label={tx("Search clubs")}
               className="w-full bg-[#0a0b0c] border border-white/[0.06] rounded-xl pl-10 pr-4 py-3 text-white text-sm focus:border-[#FF7A00]/50 outline-none transition-colors"
             />
           </div>
           {visibleClubs.length === 0 && (
             <p className="text-[12px] text-gray-500 mb-3">
-              No clubs match your search.
+              {tx("No clubs match your search.")}
             </p>
           )}
         </div>
@@ -526,14 +526,14 @@ function ClubRsvpPage() {
                   <div className="absolute left-5 right-5 bottom-5 flex items-end justify-between gap-3">
                     <div>
                       <p className="text-[10px] font-black uppercase tracking-widest text-[#FF7A00]">
-                        Featured venue
+                        {tx("Featured venue")}
                       </p>
                       <h2 className="mt-1 text-3xl font-black uppercase tracking-[-0.03em]">
                         {selectedClub.name}
                       </h2>
                     </div>
                     <span className="shrink-0 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-200">
-                      {selectedClub.openSlots} open tables
+                      {selectedClub.openSlots} {tx("open tables")}
                     </span>
                   </div>
                 </div>
@@ -542,7 +542,7 @@ function ClubRsvpPage() {
                   <div className="flex flex-wrap gap-2">
                     <Pill>{selectedClub.vibe}</Pill>
                     <Pill>{selectedClub.nextBest}</Pill>
-                    <Pill>{etbPrice(selectedClub.price)} / guest</Pill>
+                    <Pill>{etbPrice(selectedClub.price)} {tx("/ guest")}</Pill>
                   </div>
 
                   <p className="text-sm leading-7 text-gray-300">
@@ -551,9 +551,9 @@ function ClubRsvpPage() {
 
                   <div className="grid gap-3 sm:grid-cols-3">
                     {[
-                      [Sparkles, "Best for", "Date night"],
-                      [Shirt, "Dress code", "Smart chic"],
-                      [Clock, "Arrival", "45 min prior"],
+                      [Sparkles, tx("Best for"), tx("Date night")],
+                      [Shirt, tx("Dress code"), tx("Smart chic")],
+                      [Clock, tx("Arrival"), tx("45 min prior")],
                     ].map(([Icon, k, v]) => (
                       <div
                         key={k}
@@ -568,7 +568,7 @@ function ClubRsvpPage() {
 
                   <div className="grid gap-4 sm:grid-cols-2 pt-2">
                     <label className="block">
-                      <span className={`${label} mb-2 block`}>Date</span>
+                      <span className={`${label} mb-2 block`}>{tx("Date")}</span>
                       <input
                         type="date"
                         value={selectedDate}
@@ -579,7 +579,7 @@ function ClubRsvpPage() {
 
                     <label className="block">
                       <span className={`${label} mb-2 block`}>
-                        Party size
+                        {tx("Party size")}
                       </span>
                       <input
                         type="number"
@@ -608,7 +608,7 @@ function ClubRsvpPage() {
                       />
                       {partySize <= 0 && (
                         <span className="mt-2 block text-[10px] font-black uppercase tracking-widest text-red-400">
-                          Enter at least 1 guest
+                          {tx("Enter at least 1 guest")}
                         </span>
                       )}
                     </label>
@@ -622,13 +622,13 @@ function ClubRsvpPage() {
               <section className={`${card} p-5 sm:p-6`}>
                 <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className={label}>Floor plan</p>
+                    <p className={label}>{tx("Floor plan")}</p>
                     <h3 className="mt-1 text-2xl font-black uppercase tracking-[-0.03em]">
                       {selectedClub.name}
                     </h3>
                   </div>
                   <span className="self-start rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-gray-300">
-                    {availableCount} seats fit {partySize}{" "}
+                    {availableCount} {tx("seats fit")} {partySize}{" "}
                     {partySize === 1 ? "guest" : "guests"}
                   </span>
                 </div>
@@ -641,7 +641,7 @@ function ClubRsvpPage() {
                     border: `1px solid ${selectedClub.glow}33`,
                   }}
                 >
-                  DJ · Stage
+                  {tx("DJ · Stage")}
                 </div>
 
                 <div className="space-y-5">
@@ -667,11 +667,11 @@ function ClubRsvpPage() {
                                 disabled={disabled}
                                 onClick={() => setSelectedTable(t.id)}
                                 aria-pressed={selected}
-                                aria-label={`${t.name || t.id}, seats ${t.seats}${
+                                aria-label={`${tx("{name}, seats {count}", { name: t.name || t.id, count: t.seats })}${
                                   booked
-                                    ? ", booked"
+                                    ? tx(", booked")
                                     : tooSmall
-                                    ? ", too small"
+                                    ? tx(", too small")
                                     : ""
                                 }`}
                                 className={`rounded-2xl border overflow-hidden text-left transition-all ${
@@ -727,12 +727,12 @@ function ClubRsvpPage() {
                                     }`}
                                   >
                                     {booked
-                                      ? "Booked"
+                                      ? tx("Booked")
                                       : tooSmall
-                                      ? "Too small"
+                                      ? tx("Too small")
                                       : selected
-                                      ? "Selected"
-                                      : "Open"}
+                                      ? tx("Selected")
+                                      : tx("Open")}
                                   </p>
                                 </div>
                               </button>
@@ -747,19 +747,19 @@ function ClubRsvpPage() {
                 <div className="mt-5 flex flex-wrap gap-4 text-[10px] font-bold uppercase tracking-widest text-gray-500">
                   <span className="flex items-center gap-2">
                     <i className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                    Open
+                    {tx("Open")}
                   </span>
                   <span className="flex items-center gap-2">
                     <i className="h-2.5 w-2.5 rounded-full bg-[#FF7A00]" />
-                    Selected
+                    {tx("Selected")}
                   </span>
                   <span className="flex items-center gap-2">
                     <i className="h-2.5 w-2.5 rounded-full bg-red-400" />
-                    Booked
+                    {tx("Booked")}
                   </span>
                   <span className="flex items-center gap-2">
                     <i className="h-2.5 w-2.5 rounded-full bg-purple-400" />
-                    Private
+                    {tx("Private")}
                   </span>
                 </div>
               </section>
@@ -768,17 +768,17 @@ function ClubRsvpPage() {
             {/* STEP 3: Checkout / complete payment */}
             {activeTab === "checkout" && (
               <section className={`${card} p-5 sm:p-6`}>
-                <p className={label}>Reservation details</p>
+                <p className={label}>{tx("Reservation details")}</p>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {[
-                    ["Venue", selectedClub.name],
-                    ["Date", selectedDate],
+                    [tx("Venue"), selectedClub.name],
+                    [tx("Date"), selectedDate],
                     [
-                      "Seat",
+                      tx("Seat"),
                       `${selectedSeat?.name || selectedTable} (${selectedSeat?.privacy ?? "shared"})`,
                     ],
-                    ["Guests", String(partySize)],
+                    [tx("Guests"), String(partySize)],
                   ].map(([k, v]) => (
                     <div
                       key={k}
@@ -792,26 +792,25 @@ function ClubRsvpPage() {
 
                 {!tableFits && (
                   <p className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[12px] font-bold text-red-300">
-                    Seat {selectedTable} seats {selectedSeat?.seats}, but your
-                    party is {partySize}. Go back and pick a bigger seat.
+                    {tx("Seat {seat} seats {count}, but your party is {party}. Go back and pick a bigger seat.", { seat: selectedTable, count: selectedSeat?.seats, party: partySize })}
                   </p>
                 )}
 
-                <p className={`${label} mt-6 mb-3`}>Your details</p>
+                <p className={`${label} mt-6 mb-3`}>{tx("Your details")}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block sm:col-span-2">
-                    <span className={`${label} mb-2 block`}>Full name</span>
+                    <span className={`${label} mb-2 block`}>{tx("Full name")}</span>
                     <input
                       className={field}
                       value={customer.name}
                       onChange={(e) =>
                         setCustomer((c) => ({ ...c, name: e.target.value }))
                       }
-                      placeholder="Your name"
+                      placeholder={tx("Your name")}
                     />
                   </label>
                   <label className="block">
-                    <span className={`${label} mb-2 block`}>Phone</span>
+                    <span className={`${label} mb-2 block`}>{tx("Phone")}</span>
                     <input
                       className={field}
                       value={customer.phone}
@@ -822,7 +821,7 @@ function ClubRsvpPage() {
                     />
                   </label>
                   <label className="block">
-                    <span className={`${label} mb-2 block`}>Email (optional)</span>
+                    <span className={`${label} mb-2 block`}>{tx("Email (optional)")}</span>
                     <input
                       className={field}
                       value={customer.email}
@@ -834,7 +833,7 @@ function ClubRsvpPage() {
                   </label>
                 </div>
 
-                <p className={`${label} mt-6 mb-3`}>Payment method</p>
+                <p className={`${label} mt-6 mb-3`}>{tx("Payment method")}</p>
                 <div className="space-y-3">
                   {paymentMethods.map((m) => {
                     const selected = selectedPayment === m.id;
@@ -875,28 +874,26 @@ function ClubRsvpPage() {
                 {showVerify && (
                   <div className="mt-6 rounded-2xl border border-[#FF7A00]/30 bg-[#FF7A00]/[0.06] px-5 py-4 space-y-3">
                     <p className="text-[11px] font-bold uppercase tracking-widest text-[#FF7A00]">
-                      Verify payment link
+                      {tx("Verify payment link")}
                     </p>
                     <input
                       className={field}
                       value={receiptLink}
                       onChange={(e) => setReceiptLink(e.target.value)}
-                      placeholder="Paste your Telebirr receipt link"
+                      placeholder={tx("Paste your Telebirr receipt link")}
                     />
                     <p className="text-[11px] text-[#9ca3af]">
-                      Paste the payment receipt link to verify and generate your
-                      RSVP QR code.
+                      {tx("Paste the payment receipt link to verify and generate your RSVP QR code.")}
                     </p>
                   </div>
                 )}
 
                 <div className="mt-6 rounded-2xl border border-[#FF7A00]/10 bg-[#FF7A00]/[0.04] px-5 py-4">
                   <p className="text-[11px] font-bold uppercase tracking-widest text-[#FF7A00]">
-                    Complete payment
+                    {tx("Complete payment")}
                   </p>
                   <p className="mt-1 text-[12px] leading-relaxed text-[#9ca3af]">
-                    Your seat is held for 30 minutes after check-in. Complete
-                    the payment to confirm your reservation.
+                    {tx("Your seat is held for 30 minutes after check-in. Complete the payment to confirm your reservation.")}
                   </p>
                 </div>
               </section>
@@ -910,7 +907,7 @@ function ClubRsvpPage() {
                 disabled={activeIndex === 0}
                 className="flex items-center gap-2 rounded-2xl border border-white/10 px-5 py-3 text-[11px] font-black uppercase tracking-widest text-gray-400 transition-colors hover:border-[#FF7A00] hover:text-[#FF7A00] disabled:opacity-30 disabled:cursor-not-allowed"
               >
-                <ArrowLeft size={14} /> Back
+                <ArrowLeft size={14} /> {tx("Back")}
               </button>
               <button
                 type="button"
@@ -921,9 +918,9 @@ function ClubRsvpPage() {
                   ? showVerify
                     ? isVerifying
                       ? "Verifying..."
-                      : "Verify & get QR"
-                    : "Continue to payment"
-                  : "Continue"}
+                      : tx("Verify & get QR")
+                    : tx("Continue to payment")
+                  : tx("Continue")}
                 <ArrowRight size={14} strokeWidth={3} />
               </button>
             </div>
@@ -942,7 +939,7 @@ function ClubRsvpPage() {
                   {selectedClub.name}
                 </p>
                 <p className="mt-1 flex items-center gap-1 text-[11px] text-gray-500">
-                  <MapPin size={11} /> {selectedClub.area}, Addis Ababa
+                  <MapPin size={11} /> {tx("{place}, Addis Ababa", { place: selectedClub.area })}
                   <Star size={11} className="ml-2 text-[#FFB067]" />
                   {selectedClub.rating}
                 </p>
@@ -950,18 +947,18 @@ function ClubRsvpPage() {
                 <div className="my-4 h-px bg-white/[0.06]" />
 
                 <div className="space-y-3 text-sm text-gray-300">
-                  <Row k="Date" v={selectedDate} />
+                  <Row k={tx("Date")} v={selectedDate} />
                   <Row
-                    k="Seat"
-                    v={`${selectedTable} · ${partySize} guests`}
+                    k={tx("Seat")}
+                    v={tx("{seat} · {count} guests", { seat: selectedTable, count: partySize })}
                   />
                   <div className="my-1 h-px bg-white/[0.06]" />
-                  <Row k="Club booking" v={etbPrice(selectedClub.price)} />
-                  <Row k="Seat upgrade" v={etbPrice(selectedSeat?.price ?? 0)} />
-                  <Row k="Reservation fee" v={etbPrice(RESERVATION_FEE)} />
+                  <Row k={tx("Club booking")} v={etbPrice(selectedClub.price)} />
+                  <Row k={tx("Seat upgrade")} v={etbPrice(selectedSeat?.price ?? 0)} />
+                  <Row k={tx("Reservation fee")} v={etbPrice(RESERVATION_FEE)} />
                   <div className="my-1 h-px bg-white/[0.06]" />
                   <div className="flex items-center justify-between text-base font-black text-white">
-                    <span>Total</span>
+                    <span>{tx("Total")}</span>
                     <span className="text-[#FF7A00]">
                       {etbPrice(totalEstimate)}
                     </span>
@@ -980,7 +977,7 @@ function ClubRsvpPage() {
             <button
               type="button"
               onClick={goBack}
-              aria-label="Previous step"
+              aria-label={tx("Previous step")}
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 text-gray-400"
             >
               <ArrowLeft size={16} />
@@ -988,7 +985,7 @@ function ClubRsvpPage() {
           )}
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
-              Total
+              {tx("Total")}
             </p>
             <p className="truncate text-lg font-black text-[#FF7A00]">
               {etbPrice(totalEstimate)}
@@ -1003,9 +1000,9 @@ function ClubRsvpPage() {
               ? showVerify
                 ? isVerifying
                   ? "Verifying..."
-                  : "Verify"
-                : "Pay"
-              : "Continue"}
+                  : tx("Verify")
+                : tx("Pay")
+              : tx("Continue")}
             <ArrowRight size={14} strokeWidth={3} />
           </button>
         </div>

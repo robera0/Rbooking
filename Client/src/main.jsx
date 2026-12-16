@@ -5,12 +5,21 @@ import App from "./App.jsx";
 import "leaflet/dist/leaflet.css";
 import { captureRefFromUrl } from "./lib/referral";
 import { startVersionWatch } from "./lib/versionCheck";
+import { reloadOnMissingPageFile } from "./lib/chunkReload";
 
 // A link like ...?ref=ABEL25 is remembered so checkout can attribute the sale.
 captureRefFromUrl(window.location.search, window.localStorage);
 
 // After a deploy, an old cached copy of the site reloads itself (no hard refresh).
 startVersionWatch();
+reloadOnMissingPageFile(window);
+
+// The event page is where most visitors go next, so fetch it once the home
+// page has settled (unless the phone asks to save data).
+window.addEventListener("load", () => {
+  if (navigator.connection?.saveData) return;
+  setTimeout(() => import("../user/EventInfo").catch(() => {}), 4000);
+});
 
 // Fire-and-forget warm-up ping for the backend, which can take a few
 // seconds to spin up an idle process back up (Passenger on cPanel does

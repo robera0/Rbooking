@@ -5,34 +5,37 @@
 import { Link } from "react-router-dom";
 import { Heart, Share2 } from "lucide-react";
 import { isDateTbd, isPostponed } from "@/lib/postponed";
+import { dateLocale, tx } from "@/i18n";
+import { IMAGE_WIDTH, sizedImage } from "@/lib/imageUrl";
+import { eventPath } from "@/lib/eventLink";
 
 const FALLBACK_IMAGE = "/datebackground.jpg";
 const FALLBACK_TZ = "Africa/Addis_Ababa";
 
 export const eventTimeZone = (event) => event?.dates?.timezone || FALLBACK_TZ;
 
-export const eventImageUrl = (event, apiUrl) => {
+export const eventImageUrl = (event, apiUrl, width = IMAGE_WIDTH.card) => {
   const first = event?.pictures?.[0];
   if (!first) return FALLBACK_IMAGE;
-  if (first.startsWith("http")) return first;
+  if (first.startsWith("http")) return sizedImage(first, width);
   return apiUrl ? `${apiUrl}/${first}` : `/${first}`;
 };
 
 export const eventDateLabel = (event) => {
   // Postponed events say so on every card; an undecided date shows no stale date.
-  if (isDateTbd(event)) return "Postponed · date TBA";
+  if (isDateTbd(event)) return tx("Postponed · date TBA");
   const label = plainDateLabel(event);
-  return isPostponed(event) ? `Postponed · ${label}` : label;
+  return isPostponed(event) ? tx("Postponed · {date}", { date: label }) : label;
 };
 
 const plainDateLabel = (event) => {
   const raw = event?.dates?.start?.dateTime;
-  if (!raw) return event?.dates?.start?.localDate || "Date TBA";
+  if (!raw) return event?.dates?.start?.localDate || tx("Date TBA");
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) {
-    return event?.dates?.start?.localDate || "Date TBA";
+    return event?.dates?.start?.localDate || tx("Date TBA");
   }
-  return parsed.toLocaleDateString("en-US", {
+  return parsed.toLocaleDateString(dateLocale(), {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -45,20 +48,20 @@ export const eventVenueLabel = (event) =>
   event?._embedded?.venues?.[0]?.name ||
   event?.locale ||
   event?.links?.venues?.city ||
-  "Venue TBA";
+  tx("Venue TBA");
 
 export const eventPriceLabel = (event) => {
   const range = event?.priceRanges?.[0];
   const min = range?.min ?? range?.price ?? event?.price;
-  if (min === 0 || min === "0") return "Free";
-  if (min === undefined || min === null || min === "") return "Tickets";
-  return `${min} Birr`;
+  if (min === 0 || min === "0") return tx("Free");
+  if (min === undefined || min === null || min === "") return tx("Tickets");
+  return tx("{price} Birr", { price: min });
 };
 
 export const eventHref = (event, soldOut) =>
   !soldOut && event?.tickets?.length > 0
-    ? `/events/${event?._id}/tickets/${event?.tickets?.[0]?._id}`
-    : `/events/${event?._id}`;
+    ? `${eventPath(event)}/tickets/${event.tickets[0]?._id}`
+    : eventPath(event);
 
 const EventTile = ({
   event,
@@ -86,6 +89,7 @@ const EventTile = ({
             src={eventImageUrl(event, apiUrl)}
             alt=""
             loading="lazy"
+            decoding="async"
             onError={(imageEvent) => {
               imageEvent.currentTarget.onerror = null;
               imageEvent.currentTarget.src = FALLBACK_IMAGE;
@@ -95,38 +99,30 @@ const EventTile = ({
             }`}
           />
 
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/0 to-black/10" />
-
           {soldOut && (
             <>
               <div className="pointer-events-none absolute inset-0 bg-black/35" />
               {/* Red corner ribbon across the top-left of the poster */}
               <div className="pointer-events-none absolute -left-12 top-7 z-[5] w-48 -rotate-[38deg] bg-red-600 py-1.5 text-center text-[10px] font-black uppercase tracking-[0.24em] text-white shadow-lg shadow-black/50">
-                Sold out
+                {tx("Sold out")}
               </div>
             </>
           )}
 
-          <div className="pointer-events-none absolute inset-x-3 bottom-3">
-            <p
-              className={`text-[10px] font-black uppercase tracking-[0.18em] text-white/90 ${
-                soldOut ? "opacity-70" : ""
-              }`}
-            >
-              {eventDateLabel(event)}
-            </p>
-          </div>
         </div>
 
-        <div className={`mt-3 space-y-1 ${soldOut ? "opacity-55" : ""}`}>
-          <h3 className="line-clamp-2 text-[14px] font-black uppercase leading-tight tracking-tight text-white transition-colors group-hover:text-[#FF7A00] sm:text-[15px]">
+        <div className={`mt-3 space-y-0.5 ${soldOut ? "opacity-55" : ""}`}>
+          <p className="text-[13px] font-bold text-[#FF9D3D] max-[389px]:text-[11px]">
+            {eventDateLabel(event)}
+          </p>
+          <h3 className="line-clamp-2 text-[18px] font-bold leading-snug text-white transition-colors group-hover:text-[#FF7A00] lg:text-[16px] max-[389px]:text-[15px]">
             {event.name}
           </h3>
-          <p className="line-clamp-1 text-[11px] font-semibold text-gray-500">
+          <p className="line-clamp-1 text-[13px] text-gray-400 max-[389px]:text-[12px]">
             {eventVenueLabel(event)}
           </p>
-          <p className="pt-0.5 text-[11px] font-black uppercase tracking-[0.16em] text-[#FF7A00]">
-            {soldOut ? "Sold out" : eventPriceLabel(event)}
+          <p className={`pt-0.5 text-[14px] font-bold max-[389px]:text-[12px] ${soldOut ? "text-red-400" : "text-white"}`}>
+            {soldOut ? tx("Sold out") : eventPriceLabel(event)}
           </p>
         </div>
       </Link>
@@ -137,8 +133,8 @@ const EventTile = ({
           onClick={(clickEvent) => onWishlist?.(event, clickEvent)}
           aria-label={
             isWishlisted
-              ? `Remove ${event.name} from wishlist`
-              : `Save ${event.name} to wishlist`
+              ? tx("Remove {name} from wishlist", { name: event.name })
+              : tx("Save {name} to wishlist", { name: event.name })
           }
           aria-pressed={isWishlisted}
           className={`absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121417] active:scale-90 ${
@@ -159,7 +155,7 @@ const EventTile = ({
         <button
           type="button"
           onClick={(clickEvent) => onShare(event, clickEvent)}
-          aria-label={`Share ${event.name}`}
+          aria-label={tx("Share {name}", { name: event.name })}
           className="absolute right-3 top-14 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white backdrop-blur-md transition hover:bg-black/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121417] active:scale-90"
         >
           <Share2 size={14} />

@@ -16,6 +16,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { formatDate, tx } from "@/i18n";
 
 /* Where "no reservation" sends the user. Change to your real route. */
 const CLUB_RSVP_PATH = "/club-rsvp";
@@ -119,7 +120,7 @@ const ViewClubTicket = () => {
             size={15}
             className="group-hover:-translate-x-0.5 transition-transform"
           />
-          My Tickets
+          {tx("My Tickets")}
         </motion.button>
 
         {/* Empty state */}
@@ -128,16 +129,16 @@ const ViewClubTicket = () => {
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FF7A00]/10">
               <Ticket size={20} className="text-[#FF7A00]" />
             </div>
-            <p className="text-[15px] font-bold">No club reservation yet</p>
+            <p className="text-[15px] font-bold">{tx("No club reservation yet")}</p>
             <p className="mt-1 text-[12px] text-[#6b7280]">
-              Reserve a table and your pass will show up here.
+              {tx("Reserve a table and your pass will show up here.")}
             </p>
             <button
               type="button"
               onClick={() => navigate(CLUB_RSVP_PATH)}
               className="mt-6 rounded-2xl bg-[#FF7A00] px-6 py-3 text-[11px] font-black uppercase tracking-[0.2em] text-black hover:bg-[#ff8f1f] transition-colors"
             >
-              Reserve a table
+              {tx("Reserve a table")}
             </button>
           </div>
         )}
@@ -151,14 +152,13 @@ const ViewClubTicket = () => {
             {/* Title */}
             <div className="mb-6">
               <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[#FF7A00]">
-                Club RSVP
+                {tx("Club RSVP")}
               </p>
               <h1 className="mt-2 text-3xl md:text-4xl font-black uppercase tracking-[-0.04em]">
-                Your <span className="text-[#FF7A00]">reservation</span>
+                {tx("Your")} <span className="text-[#FF7A00]">{tx("reservation")}</span>
               </h1>
               <p className="mt-1 text-[13px] text-[#6b7280]">
-                Show this pass at the door and a host will take you to your
-                table.
+                {tx("Show this pass at the door and a host will take you to your table.")}
               </p>
             </div>
 
@@ -211,45 +211,44 @@ const ViewClubTicket = () => {
                   <p className="mt-1 flex items-center gap-1.5 text-[12px] text-[#6b7280]">
                     <MapPin size={12} />
                     {reservation.venue
-                      ? `${reservation.venue}, Addis Ababa`
-                      : "Venue TBA"}
+                      ? tx("{place}, Addis Ababa", { place: reservation.venue })
+                      : tx("Venue TBA")}
                   </p>
                 </div>
 
                 <div className="p-6 grid grid-cols-2 gap-3">
                   <Detail
                     icon={Calendar}
-                    name="Date"
+                    name={tx("Date")}
                     value={
                       reservation.date
-                        ? moment(reservation.date).format("ddd, MMM D, YYYY")
-                        : "TBA"
+                        ? formatDate(moment(reservation.date), "ddd, MMM D, YYYY")
+                        : tx("TBA")
                     }
                   />
                   <Detail
                     icon={Sparkles}
-                    name="Table"
-                    value={`Table ${reservation.table || "—"}`}
+                    name={tx("Table")}
+                    value={tx("Table {number}", { number: reservation.table || "—" })}
                   />
                   <Detail
                     icon={Users}
-                    name="Guests"
+                    name={tx("Guests")}
                     value={reservation.guests ?? "—"}
                   />
                   <Detail
                     icon={Wallet}
-                    name="Total paid"
+                    name={tx("Total paid")}
                     value={reservation.total || "—"}
                   />
                 </div>
 
                 <div className="mx-6 mb-6 rounded-2xl border border-[#FF7A00]/10 bg-[#FF7A00]/[0.04] px-5 py-4">
                   <p className="text-[11px] font-bold uppercase tracking-widest text-[#FF7A00]">
-                    Priority note
+                    {tx("Priority note")}
                   </p>
                   <p className="mt-1 text-[12px] leading-relaxed text-[#9ca3af]">
-                    Your table is held for 30 minutes after check-in. Arrive 45
-                    minutes before your slot and bring a valid ID.
+                    {tx("Your table is held for 30 minutes after check-in. Arrive 45 minutes before your slot and bring a valid ID.")}
                   </p>
                 </div>
               </div>
@@ -271,7 +270,7 @@ const ViewClubTicket = () => {
                     {qr ? (
                       <img
                         src={qr}
-                        alt="Reservation QR code"
+                        alt={tx("Reservation QR code")}
                         className="h-32 w-32 md:h-40 md:w-40 object-contain"
                       />
                     ) : (
@@ -281,10 +280,10 @@ const ViewClubTicket = () => {
 
                   <div className="text-center">
                     <p className="text-[11px] font-black uppercase tracking-widest text-[#6b7280]">
-                      Scan at the door
+                      {tx("Scan at the door")}
                     </p>
                     <p className="mt-0.5 text-[10px] text-[#4b4d52]">
-                      Present this code to club staff
+                      {tx("Present this code to club staff")}
                     </p>
                   </div>
 
@@ -295,14 +294,14 @@ const ViewClubTicket = () => {
                     className="flex items-center gap-1.5 text-[11px] font-bold text-[#FF7A00] hover:text-white transition-colors disabled:opacity-40"
                   >
                     <Download size={12} />
-                    Download QR Code
+                    {tx("Download QR Code")}
                   </button>
                 </div>
 
                 <div className="flex items-center justify-between gap-3 border-t border-[#1f2023] px-6 py-4">
                   <div className="flex items-center gap-2 text-[11px] font-medium text-[#4b4d52]">
                     <ShieldCheck size={12} />
-                    Secured by Paysso
+                    {tx("Secured by Paysso")}
                   </div>
                   <p className="flex items-center gap-1 text-[10px] text-[#4b4d52] font-mono">
                     <Hash size={10} />
@@ -322,11 +321,11 @@ const ViewClubTicket = () => {
               className="mt-4 w-full flex items-center justify-center gap-2.5 rounded-2xl bg-[#FF7A00] py-4 text-[12px] font-black uppercase tracking-[0.2em] text-black shadow-lg shadow-[#FF7A00]/10 hover:bg-[#ff8f1f] transition-colors"
             >
               <Download size={15} strokeWidth={2.5} />
-              Download Ticket
+              {tx("Download Ticket")}
             </motion.button>
 
             <p className="mt-6 text-center text-[11px] text-[#4b4d52]">
-              &copy; 2026 Paysso. All rights reserved.
+              {tx("© 2026 Paysso. All rights reserved.")}
             </p>
           </motion.div>
         )}

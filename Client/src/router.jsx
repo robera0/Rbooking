@@ -4,67 +4,82 @@ import {
   useLocation,
   Outlet,
 } from "react-router-dom";
-import Home from "../admin/Home";
-import AdminErrorPage from "../admin/AdminErrorPage";
+import { lazy, Suspense } from "react";
+import PageLoading from "./components/PageLoading";
 import Main from "../user/Main";
 import UserHome from "../user/UserHome";
 
-import Sport from "../user/Sport";
-import AccountPage from "../user/AccountPage";
-import SuperAdminLayout from "./superadmin/SuperAdminLayout";
-import Ticket from "../user/Ticket";
-import Account from "../user/Account";
-import ViewTicket from "../user/ViewTicket";
-import VerifyTicket from "../user/VerifyTicket";
-import Wishlist from "../user/Wishlist";
-import Profile from "../user/Profile";
-import Setting from "../user/Setting";
-import EventInfo from "../user/EventInfo";
-import Events from "../user/Events";
-import Venue from "../user/Venue";
-import EventMang from "../admin/EventMang";
-import AddEvent from "../admin/AddEvent";
-import EditEvent from "../admin/EditEvent";
-import EventSales from "../admin/EventSales";
-import TicketOrders from "../admin/TicketOrders";
-import Dashboard from "../admin/Dashboard";
-import User from "../admin/User";
-import InvitationQR from "../admin/InvitationQr";
-import LoginPage from "../admin/LoginPage";
-import Marketing from "../admin/Marketing";
-import Referrals from "../admin/Referrals";
-import FormResponses from "../admin/FormResponses";
-import Report from "../admin/Report";
-import Payment from "../admin/Payment";
-import AdminAccount from "../admin/AdminAccount";
-import CreateNotification from "../admin/CreateNotification";
-import AdminViewTicket from "../admin/AdminViewTicket";
 import { ProtectedRoute, SuperAdminRoute } from "./components/Reusable";
-import GoogleAuthCallback from "../user/GoogleAuthCallback";
-import RegistrationPage from "../admin/RegistrationPage";
-import CompleteProfile from "../user/CompleteProfile";
-import { EventProvider } from "./Context/EventAdminContest";
-import { DashboardProvider } from "./Context/DashboardContext";
-import AdminSetting from "../admin/Setting";
-import PaymentSettings from "../admin/PaymentSettings";
-import TermsAndConditions from "../admin/TermsAndConditions";
-import EventQR from "../admin/EventQR";
-import ExtrasPage from "../admin/extras/ExtrasPage";
-import ContactUs from "../user/ContactUs";
 import api from "./Context/api/api.config";
-import GetScanner from "../admin/GateScanner";
-import DoorSale from "../admin/DoorSale";
-import ClubRegistrationPage from "../club/Clubregistrationpage ·";
-import ClubRsvpPage from "../club/ClubRsvpPage";
-import ClubFloor from "../admin/ClubFloor";
-import ClubReservations from "../admin/ClubReservations";
-import ViewClubTicket from "../club/ViewClubTicket";
+// Only the home page ships in the first download. Every other page is fetched
+// the first time someone opens it.
+const Home = lazy(() => import("../admin/Home"));
+const AdminErrorPage = lazy(() => import("../admin/AdminErrorPage"));
+const Sport = lazy(() => import("../user/Sport"));
+const AccountPage = lazy(() => import("../user/AccountPage"));
+const SuperAdminLayout = lazy(() => import("./superadmin/SuperAdminLayout"));
+const Ticket = lazy(() => import("../user/Ticket"));
+const Account = lazy(() => import("../user/Account"));
+const ViewTicket = lazy(() => import("../user/ViewTicket"));
+const VerifyTicket = lazy(() => import("../user/VerifyTicket"));
+const Wishlist = lazy(() => import("../user/Wishlist"));
+const Profile = lazy(() => import("../user/Profile"));
+const Setting = lazy(() => import("../user/Setting"));
+const EventInfo = lazy(() => import("../user/EventInfo"));
+const Events = lazy(() => import("../user/Events"));
+const Venue = lazy(() => import("../user/Venue"));
+const EventMang = lazy(() => import("../admin/EventMang"));
+const AddEvent = lazy(() => import("../admin/AddEvent"));
+const EditEvent = lazy(() => import("../admin/EditEvent"));
+const EventSales = lazy(() => import("../admin/EventSales"));
+const TicketOrders = lazy(() => import("../admin/TicketOrders"));
+const Dashboard = lazy(() => import("../admin/Dashboard"));
+const User = lazy(() => import("../admin/User"));
+const InvitationQR = lazy(() => import("../admin/InvitationQr"));
+const LoginPage = lazy(() => import("../admin/LoginPage"));
+const Marketing = lazy(() => import("../admin/Marketing"));
+const Referrals = lazy(() => import("../admin/Referrals"));
+const FormResponses = lazy(() => import("../admin/FormResponses"));
+const Report = lazy(() => import("../admin/Report"));
+const Payment = lazy(() => import("../admin/Payment"));
+const AdminAccount = lazy(() => import("../admin/AdminAccount"));
+const CreateNotification = lazy(() => import("../admin/CreateNotification"));
+const AdminViewTicket = lazy(() => import("../admin/AdminViewTicket"));
+const GoogleAuthCallback = lazy(() => import("../user/GoogleAuthCallback"));
+const RegistrationPage = lazy(() => import("../admin/RegistrationPage"));
+const CompleteProfile = lazy(() => import("../user/CompleteProfile"));
+const AdminSetting = lazy(() => import("../admin/Setting"));
+const PaymentSettings = lazy(() => import("../admin/PaymentSettings"));
+const TermsAndConditions = lazy(() => import("../admin/TermsAndConditions"));
+const EventQR = lazy(() => import("../admin/EventQR"));
+const ExtrasPage = lazy(() => import("../admin/extras/ExtrasPage"));
+const ContactUs = lazy(() => import("../user/ContactUs"));
+const GetScanner = lazy(() => import("../admin/GateScanner"));
+const DoorSale = lazy(() => import("../admin/DoorSale"));
+const ClubRegistrationPage = lazy(() => import("../club/Clubregistrationpage ·"));
+const ClubRsvpPage = lazy(() => import("../club/ClubRsvpPage"));
+const ClubFloor = lazy(() => import("../admin/ClubFloor"));
+const ClubReservations = lazy(() => import("../admin/ClubReservations"));
+const ViewClubTicket = lazy(() => import("../club/ViewClubTicket"));
+const EventProvider = lazy(() =>
+  import("./Context/EventAdminContest").then((m) => ({ default: m.EventProvider })),
+);
+const DashboardProvider = lazy(() =>
+  import("./Context/DashboardContext").then((m) => ({ default: m.DashboardProvider })),
+);
+
 const PageWrapper = ({ children }) => (
-  <div className="min-h-screen w-full origin-top page-fade-in">{children}</div>
+  <div className="min-h-screen w-full origin-top page-fade-in">
+    <Suspense fallback={<PageLoading />}>{children}</Suspense>
+  </div>
 );
 const Root = () => {
   const location = useLocation();
-  return <Outlet key={location.pathname} />;
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <Outlet key={location.pathname} />
+    </Suspense>
+  );
 };
 
 const API_URL = import.meta.env.VITE_API_URL;

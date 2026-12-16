@@ -3,6 +3,8 @@ import {
   getEvents,
   getAdmin,
   scan,
+  createInvitations,
+  logs,
 } from "../controllers/superAdmin.controller.js";
 import {
   activity,
@@ -74,6 +76,7 @@ SuperAdminRouter.get("/revenue", revenue);
 SuperAdminRouter.get("/revenue/organizers", revenueByOrganizer);
 SuperAdminRouter.get("/settings", settings);
 SuperAdminRouter.get("/audit", audit);
+SuperAdminRouter.get("/logs", logs);
 
 // Phase 2 — audited mutations
 SuperAdminRouter.patch("/events/:eventId/status", updateEventStatus);
@@ -106,5 +109,7 @@ SuperAdminRouter.post("/door-sale", createSuperDoorSale);
 SuperAdminRouter.get("/all_events", getEvents);
 SuperAdminRouter.get("/all_admins", getAdmin);
 SuperAdminRouter.post("/scan", scan);
+// Guest invitations for any event.
+SuperAdminRouter.post("/events/:eventId/invitations", createInvitations);
 
 export default SuperAdminRouter;

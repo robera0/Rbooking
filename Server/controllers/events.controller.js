@@ -233,6 +233,23 @@ export const addEvent = catchAsync(async (req, res, next) => {
   });
 });
 
+// Each pass with the QR image the gate scans.
+export const invitationPasses = (invitations) =>
+  Promise.all(
+    invitations.map(async (invitation) => ({
+      _id: invitation._id,
+      ticketId: invitation.ticketId,
+      guestName: invitation.guestName,
+      qrCode: await QRCode.toDataURL(
+        JSON.stringify({
+          userTicketId: invitation._id,
+          token: invitation.ticketId,
+        }),
+        { width: 600, margin: 2, color: { dark: "#000000", light: "#ffffff" } },
+      ),
+    })),
+  );
+
 export const createInvitation = catchAsync(async (req, res) => {
   const { eventId } = req.params;
 
@@ -249,24 +266,7 @@ export const createInvitation = catchAsync(async (req, res) => {
   }
 
   const { invitations, orderId, eventName } = created;
-  const results = await Promise.all(
-    invitations.map(async (invitation) => ({
-      _id: invitation._id,
-      ticketId: invitation.ticketId,
-      guestName: invitation.guestName,
-      qrCode: await QRCode.toDataURL(
-        JSON.stringify({
-          userTicketId: invitation._id,
-          token: invitation.ticketId,
-        }),
-        {
-          width: 600,
-          margin: 2,
-          color: { dark: "#000000", light: "#ffffff" },
-        },
-      ),
-    })),
-  );
+  const results = await invitationPasses(invitations);
 
   await clearSingleEventCache(eventId);
 

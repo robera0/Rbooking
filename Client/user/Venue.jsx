@@ -12,6 +12,8 @@ import {
 
 import { useService } from "@/Context/ServiceContext.jsx";
 import { motion, AnimatePresence } from "framer-motion";
+import { tx } from "@/i18n";
+import { IMAGE_WIDTH, sizedImage } from "@/lib/imageUrl";
 const Venue = () => {
   const {
     type,
@@ -133,9 +135,9 @@ const Venue = () => {
               animate={{ opacity: 1, y: 0 }}
               className="text-5xl md:text-7xl font-black uppercase italic tracking-tighter leading-[0.85]"
             >
-              Look For <br />
+              {tx("Look For")} <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-white/20">
-                Venues
+                {tx("Venues")}
               </span>
             </motion.h1>
 
@@ -145,8 +147,7 @@ const Venue = () => {
               transition={{ delay: 0.3 }}
               className="text-gray-500 text-sm md:text-base font-medium max-w-lg leading-relaxed"
             >
-              Browse all the venues in one cinematic vault. Filters act as your
-              pass to the front row.
+              {tx("Browse all the venues in one cinematic vault. Filters act as your pass to the front row.")}
             </motion.p>
           </div>
 
@@ -249,8 +250,8 @@ const Venue = () => {
               type="text"
               value={venues}
               onChange={(e) => setVenues(e.target.value)}
-              placeholder="Search by venue name"
-              aria-label="Search venues by name"
+              placeholder={tx("Search by venue name")}
+              aria-label={tx("Search venues by name")}
               className="w-full h-16 bg-white/[0.02] border border-white/[0.08] rounded-2xl pl-16 pr-6 text-sm font-bold placeholder:text-gray-700 outline-none focus:border-[#FF7A00]/40 transition-all focus:bg-white/[0.04]"
             />
           </div>
@@ -265,7 +266,7 @@ const Venue = () => {
             >
               <div className="w-12 h-12 border-2 border-white/[0.05] border-t-[#FF7A00] rounded-full animate-spin" />
               <span className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-500">
-                Syncing database
+                {tx("Syncing database")}
               </span>
             </motion.div>
           ) : featuredVenues.length > 0 ? (
@@ -286,11 +287,14 @@ const Venue = () => {
                         className="block relative aspect-[4/5] rounded-[2rem] overflow-hidden border border-white/[0.06] bg-[#1C1F22] transition-all duration-700 w-full text-left"
                       >
                         <img
-                          src={
+                          src={sizedImage(
                             data?.links?.venues?.pictures?.[0] ||
-                            data?.pictures?.[0] ||
-                            "/Login.jpg"
-                          }
+                              data?.pictures?.[0] ||
+                              "/Login.jpg",
+                            IMAGE_WIDTH.card,
+                          )}
+                          loading="lazy"
+                          decoding="async"
                           alt={data?.links?.venues?.name || venueItems}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000"
                         />
@@ -306,7 +310,7 @@ const Venue = () => {
                             className="text-[8px] font-black uppercase tracking-wider
                                text-white group-hover:text-black"
                           >
-                            {data?.links?.venues?.address || "Main Venue"}
+                            {data?.links?.venues?.address || tx("Main Venue")}
                           </span>
                         </div>
                       </button>
@@ -337,7 +341,7 @@ const Venue = () => {
                           onClick={() => handleVenueClick(venueItems)}
                           className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-[#FF7A00] hover:text-white transition-colors group/btn"
                         >
-                          Details{" "}
+                          {tx("Details")}{" "}
                           <ArrowRight
                             size={14}
                             className="group-hover/btn:translate-x-1 transition-transform"
@@ -361,7 +365,7 @@ const Venue = () => {
               </div>
 
               <p className="text-gray-500 max-w-sm font-medium mb-10">
-                We couldn't find any Venues at this moment
+                {tx("We couldn't find any Venues at this moment")}
               </p>
             </motion.div>
           )}

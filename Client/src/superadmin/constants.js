@@ -71,11 +71,6 @@ export const ADDON_STATUS_STYLES = {
   cancelled: "border-red-500/25 bg-red-500/10 text-red-400",
 };
 
-export const ADDON_TYPE_LABELS = {
-  wristband: "Wristbands",
-  gate_staff: "Gate staff",
-};
-
 /* Moves the API allows, keyed by current status. */
 export const ADDON_NEXT_STATUS = {
   pending_payment: ["paid", "cancelled"],

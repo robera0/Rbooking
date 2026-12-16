@@ -200,7 +200,7 @@ const TermsAndConditions = () => {
             </div>
           </div>
           <a
-            href="https://www.instagram.com/paysso_event"
+            href="https://www.instagram.com/paysso.et"
             target="_blank"
             rel="noopener noreferrer"
             className="group flex items-center gap-2 px-6 py-3 bg-[#FF7A00] text-black text-[10px] md:text-[11px] font-black uppercase tracking-[0.2em] rounded-full transition-all hover:bg-white active:scale-95 shrink-0"

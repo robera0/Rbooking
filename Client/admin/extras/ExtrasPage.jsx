@@ -49,7 +49,7 @@ export default function ExtrasPage() {
     onError: (err) => toast.error(apiMessage(err)),
   });
 
-  const available = (config.data?.extras || []).filter((e) => e.available);
+  const available = (config.data?.packages || []).filter((p) => p.available);
 
   return (
     <div className="w-full max-w-3xl space-y-6">
@@ -83,7 +83,7 @@ export default function ExtrasPage() {
           Extras are not available right now. Please check back later.
         </p>
       ) : (
-        <ExtrasOrderForm key={formKey} extras={available} onSubmit={(items) => create.mutate(items)} submitting={create.isPending} />
+        <ExtrasOrderForm key={formKey} packages={available} onSubmit={(items) => create.mutate(items)} submitting={create.isPending} />
       )}
 
       <section className="space-y-3">

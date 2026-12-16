@@ -280,6 +280,11 @@ export async function sellAtDoor(
     throw new DoorSaleError(400, "SOLD_OUT", `Not enough ${tier.name} tickets left for ${quantity}.`);
   }
 
+  const payer =
+    String(receipt.payerName ?? receipt.debitPartyName ?? receipt.senderName ?? "")
+      .trim()
+      .slice(0, 80) || null;
+
   try {
     const orderNo = `ORD-${nanoid(10)}`;
     const userTicketId = new mongoose.Types.ObjectId();
@@ -303,6 +308,7 @@ export async function sellAtDoor(
       referenceId,
       ...(paidTo ? { paidTo } : {}),
       channel: "door",
+      ...(payer && { payerName: payer }),
       soldBy: staffUserId,
       checked: { checkedIn: true, checkedInAt: new Date(now), checkedInBy: staffUserId },
     });
@@ -319,7 +325,7 @@ export async function sellAtDoor(
       ticketName: tier.name,
       eventName: event.name,
       receiptNo: receipt.receiptNo,
-      payer: receipt.payerName ?? receipt.debitPartyName ?? null,
+      payer,
       paidAt: receiptTimestamp(receipt),
       timeKnown: age !== "unknown",
       // Still accepted (the number may be on a poster), but staff are told.

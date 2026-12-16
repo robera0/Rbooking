@@ -18,6 +18,7 @@ import { useState, useRef, useEffect } from "react";
 import LinkedField from "@/components/LinkedField";
 import { useService } from "@/Context/ServiceContext";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
+import { tx } from "@/i18n";
 
 /* ─────────────────── design tokens ─────────────────── */
 const SURFACE = "bg-[var(--color-surface)]";
@@ -130,7 +131,7 @@ const getStrength = (pw) => {
 
 const StrengthMeter = ({ password }) => {
   const score = getStrength(password);
-  const labels = ["", "Weak", "Fair", "Good", "Strong"];
+  const labels = ["", tx("Weak"), tx("Fair"), tx("Good"), tx("Strong")];
   const colors = ["#262729", "#ef4444", "#f59e0b", "#3b82f6", "#22c55e"];
   if (!password) return null;
   return (
@@ -267,7 +268,7 @@ const Profile = () => {
 
   const updateCredentials = async () => {
     if (credentials.password !== credentials.confirmPassword) {
-      throw new Error("Passwords don't match");
+      throw new Error(tx("Passwords don't match"));
     }
     await api.put(`/api/auth/user`, {
       currentPass: credentials.currentPass,
@@ -277,9 +278,9 @@ const Profile = () => {
 
   const profileMutation = useMutation({
     mutationFn: updateUser,
-    onMutate: () => toast.loading("Saving profile…", { id: "profile" }),
+    onMutate: () => toast.loading(tx("Saving profile…"), { id: "profile" }),
     onSuccess: () => {
-      toast.success("Profile saved", { id: "profile" });
+      toast.success(tx("Profile saved"), { id: "profile" });
       queryClient.invalidateQueries({ queryKey: ["user"] });
       queryClient.invalidateQueries({ queryKey: ["userProfile"] });
       setPreview(null);
@@ -291,9 +292,9 @@ const Profile = () => {
 
   const emailMutation = useMutation({
     mutationFn: updateEmail,
-    onMutate: () => toast.loading("Updating email…", { id: "email" }),
+    onMutate: () => toast.loading(tx("Updating email…"), { id: "email" }),
     onSuccess: () => {
-      toast.success("Email updated", { id: "email" });
+      toast.success(tx("Email updated"), { id: "email" });
       queryClient.invalidateQueries({ queryKey: ["userProfile"] });
       queryClient.invalidateQueries({ queryKey: ["user"] });
     },
@@ -302,9 +303,9 @@ const Profile = () => {
 
   const credentialsMutation = useMutation({
     mutationFn: updateCredentials,
-    onMutate: () => toast.loading("Updating password…", { id: "credentials" }),
+    onMutate: () => toast.loading(tx("Updating password…"), { id: "credentials" }),
     onSuccess: () => {
-      toast.success("Password updated", { id: "credentials" });
+      toast.success(tx("Password updated"), { id: "credentials" });
       queryClient.invalidateQueries({ queryKey: ["userProfile"] });
       setCredentials((p) => ({
         ...p,
@@ -325,7 +326,7 @@ const Profile = () => {
       : `${API_URL}/${userProfile.user.avatarUrl}`
     : "/Login.jpg";
 
-  const userName = userProfile?.user?.fullName || "Your Name";
+  const userName = userProfile?.user?.fullName || tx("Your Name");
   const userEmail = userProfile?.user?.userId?.email || "";
 
   const COMPLETION = (() => {
@@ -338,8 +339,8 @@ const Profile = () => {
   })();
 
   const navTabs = [
-    { key: "profile", label: "Profile", icon: User },
-    { key: "security", label: "Security", icon: Shield },
+    { key: "profile", label: tx("Profile"), icon: User },
+    { key: "security", label: tx("Security"), icon: Shield },
   ];
 
   return (
@@ -420,7 +421,7 @@ const Profile = () => {
             {/* Completion */}
             <div className="text-right shrink-0">
               <p className="text-[11px] text-[#6b7280] font-medium">
-                Profile complete
+                {tx("Profile complete")}
               </p>
               <p 
                 className="text-2xl font-bold mt-0.5 transition-colors duration-500"
@@ -448,7 +449,7 @@ const Profile = () => {
             className={`lg:w-48 shrink-0 rounded-2xl ${SURFACE} border ${BORDER} p-2 h-fit`}
           >
             <p className="px-4 py-2 text-[10px] font-semibold text-[#4b4d52] uppercase tracking-widest">
-              Settings
+              {tx("Settings")}
             </p>
             {navTabs.map((t) => (
               <NavItem
@@ -475,8 +476,8 @@ const Profile = () => {
                   className={`rounded-2xl ${SURFACE} border ${BORDER} p-7`}
                 >
                   <SectionDivider
-                    title="Personal Information"
-                    description="Update your name, nationality, and contact details."
+                    title={tx("Personal Information")}
+                    description={tx("Update your name, nationality, and contact details.")}
                   />
 
                   <form
@@ -488,29 +489,29 @@ const Profile = () => {
                   >
                     {/* row 1 */}
                     <div className="grid sm:grid-cols-2 gap-4">
-                      <Field label="Full Name">
+                      <Field label={tx("Full Name")}>
                         <StyledInput
                           name="fullName"
                           type="text"
                           value={formData.fullName}
                           onChange={handleChange}
-                          placeholder="Your full name"
+                          placeholder={tx("Your full name")}
                         />
                       </Field>
-                      <Field label="Username">
+                      <Field label={tx("Username")}>
                         <StyledInput
                           name="username"
                           type="text"
                           value={formData.username}
                           onChange={handleChange}
-                          placeholder="Your username"
+                          placeholder={tx("Your username")}
                         />
                       </Field>
                     </div>
 
                     {/* row 2 */}
                     <div className="grid sm:grid-cols-2 gap-4">
-                      <Field label="Email Address">
+                      <Field label={tx("Email Address")}>
                         <StyledInput
                           name="email"
                           type="email"
@@ -518,12 +519,12 @@ const Profile = () => {
                           readOnly
                           suffix={
                             <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-[#262729] text-[#6b7280]">
-                              Locked
+                              {tx("Locked")}
                             </span>
                           }
                         />
                       </Field>
-                      <Field label="Phone Number">
+                      <Field label={tx("Phone Number")}>
                         <div className="relative flex items-center">
                           <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-primary)] text-[13.5px] font-normal z-10 pointer-events-none">
                             +251
@@ -549,19 +550,19 @@ const Profile = () => {
 
                     {/* row 2.5 */}
                     <div className="grid sm:grid-cols-1 gap-4">
-                      <Field label="Nationality">
+                      <Field label={tx("Nationality")}>
                         <StyledInput
                           name="nationality"
                           value={formData.nationality}
                           onChange={handleChange}
-                          placeholder="e.g. Ethiopian"
+                          placeholder={tx("e.g. Ethiopian")}
                         />
                       </Field>
                     </div>
 
                     {/* row 3 */}
                     <div className="grid sm:grid-cols-2 gap-4">
-                      <Field label="Date of Birth">
+                      <Field label={tx("Date of Birth")}>
                         <StyledInput
                           name="dateOfBirth"
                           type="date"
@@ -572,7 +573,7 @@ const Profile = () => {
 
                       {/* Gender */}
                       <div>
-                        <label className={LABEL_BASE}>Gender</label>
+                        <label className={LABEL_BASE}>{tx("Gender")}</label>
                         <div className="flex gap-3 mt-0.5">
                           {["Male", "Female"].map((g) => {
                             const val = g.toLowerCase();
@@ -611,7 +612,7 @@ const Profile = () => {
                                     <div className="w-1.5 h-1.5 rounded-full bg-[#FF7A00]" />
                                   )}
                                 </div>
-                                {g}
+                                {tx(g)}
                               </label>
                             );
                           })}
@@ -620,13 +621,13 @@ const Profile = () => {
                     </div>
 
                     {/* address */}
-                    <Field label="Address">
+                    <Field label={tx("Address")}>
                       <textarea
                         name="address"
                         rows={2}
                         value={formData.address}
                         onChange={handleChange}
-                        placeholder="Street, city, region"
+                        placeholder={tx("Street, city, region")}
                         className={`${INPUT_BASE} resize-none`}
                       />
                     </Field>
@@ -638,7 +639,7 @@ const Profile = () => {
                         onClick={handleCancel}
                         className="text-[13px] font-medium text-[#6b7280] hover:text-[#f4f4f5] transition-colors px-4 py-2 rounded-lg hover:bg-[#18191c]"
                       >
-                        Cancel
+                        {tx("Cancel")}
                       </button>
                       <motion.button
                         type="submit"
@@ -650,7 +651,7 @@ const Profile = () => {
                         {profileMutation.isPending ? (
                           <Loader2 size={14} className="animate-spin" />
                         ) : null}
-                        Save changes
+                        {tx("Save changes")}
                       </motion.button>
                     </div>
                   </form>
@@ -672,8 +673,8 @@ const Profile = () => {
                     className={`rounded-2xl ${SURFACE} border ${BORDER} p-7`}
                   >
                     <SectionDivider
-                      title="Email Address"
-                      description="Change the email associated with your account."
+                      title={tx("Email Address")}
+                      description={tx("Change the email associated with your account.")}
                     />
                     <form
                       onSubmit={(e) => {
@@ -682,7 +683,7 @@ const Profile = () => {
                       }}
                       className="space-y-4"
                     >
-                      <Field label="New Email Address">
+                      <Field label={tx("New Email Address")}>
                         <StyledInput
                           name="email"
                           type="email"
@@ -700,7 +701,7 @@ const Profile = () => {
                           whileTap={{ scale: 0.97 }}
                           className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold text-black bg-[#FF7A00] hover:bg-[#ff8f1f] transition-colors disabled:opacity-60"
                         >
-                          Update email
+                          {tx("Update email")}
                         </motion.button>
                       </div>
                     </form>
@@ -711,8 +712,8 @@ const Profile = () => {
                     className={`rounded-2xl ${SURFACE} border ${BORDER} p-7`}
                   >
                     <SectionDivider
-                      title="Password"
-                      description="Choose a strong password to protect your account."
+                      title={tx("Password")}
+                      description={tx("Choose a strong password to protect your account.")}
                     />
                     <form
                       onSubmit={(e) => {
@@ -722,7 +723,7 @@ const Profile = () => {
                       className="space-y-4"
                     >
                       <PasswordInput
-                        label="Current Password"
+                        label={tx("Current Password")}
                         name="currentPass"
                         value={credentials.currentPass}
                         onChange={handleCredentials}
@@ -730,7 +731,7 @@ const Profile = () => {
 
                       <div>
                         <PasswordInput
-                          label="New Password"
+                          label={tx("New Password")}
                           name="password"
                           value={credentials.password}
                           onChange={handleCredentials}
@@ -739,7 +740,7 @@ const Profile = () => {
                       </div>
 
                       <PasswordInput
-                        label="Confirm New Password"
+                        label={tx("Confirm New Password")}
                         name="confirmPassword"
                         value={credentials.confirmPassword}
                         onChange={handleCredentials}
@@ -758,7 +759,7 @@ const Profile = () => {
                           ) : (
                             <Lock size={13} />
                           )}
-                          Change password
+                          {tx("Change password")}
                         </motion.button>
                       </div>
                     </form>

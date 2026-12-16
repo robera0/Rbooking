@@ -2,6 +2,7 @@ import React, { useState, useCallback } from "react";
 import { LayoutGrid } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SideMenuPanel } from "@/components/Reusable";
+import { tx } from "@/i18n";
 
 const Account = ({ children }) => {
   const [activeOverlay, setActiveOverlay] = useState(null);
@@ -28,7 +29,7 @@ const Account = ({ children }) => {
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-[12px] font-semibold text-[#f4f4f5] bg-[#FF7A00] shadow-lg shadow-[#FF7A00]/20 hover:bg-[#ff8f1f] transition-colors"
         >
           <LayoutGrid size={14} />
-          Menu
+          {tx("Menu")}
         </motion.button>
       </div>
 
@@ -44,7 +45,7 @@ const Account = ({ children }) => {
           className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-[12px] font-medium text-[#9ca3af] bg-[#18191c] border border-[#262729] hover:border-[#35373b] hover:text-[#f4f4f5] transition-all"
         >
           <LayoutGrid size={13} />
-          Menu
+          {tx("Menu")}
         </motion.button>
       </div>
 

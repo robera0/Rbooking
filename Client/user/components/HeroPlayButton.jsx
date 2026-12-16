@@ -6,6 +6,7 @@ import {
   subscribeSpotify,
   toggleSpotify,
 } from "@/components/spotifyControl";
+import { tx } from "@/i18n";
 
 // Play control on the event cover. While playing it becomes a glassy
 // now-playing bar like the organizer's cover art; it drives the same hidden
@@ -45,12 +46,12 @@ const HeroPlayButton = ({ spotifyType, spotifyId, title, tint }) => {
           <i />
         </span>
         <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">
-          {title || "Now playing"}
+          {title || tx("Now playing")}
         </span>
         <button
           type="button"
           onClick={() => toggleSpotify(type, spotifyId)}
-          aria-label="Pause music"
+          aria-label={tx("Pause music")}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 transition hover:bg-white/20 active:scale-95"
         >
           <Pause size={14} />
@@ -63,7 +64,7 @@ const HeroPlayButton = ({ spotifyType, spotifyId, title, tint }) => {
     <button
       type="button"
       onClick={() => toggleSpotify(type, spotifyId)}
-      aria-label="Play music"
+      aria-label={tx("Play music")}
       style={glassStyle}
       className="absolute bottom-4 right-4 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white shadow-lg shadow-black/20 backdrop-blur-xl backdrop-saturate-150 transition hover:bg-white/20 active:scale-95 sm:bottom-6 sm:right-6"
     >

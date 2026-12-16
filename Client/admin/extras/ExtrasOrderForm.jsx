@@ -1,70 +1,66 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { TYPE_LABELS, formatBirr } from "./extrasLabels";
+import { formatBirr } from "./extrasLabels";
+import { KIND_TITLES, buildOrder, unitWords } from "@/lib/addonPackages";
+import PackageCard from "./PackageCard";
 
-// Quantity inputs for each available extra with a live total. The server
+// Every package on offer, grouped by kind, with a live total. The server
 // recalculates the price; this total is only a preview.
-export default function ExtrasOrderForm({ extras, onSubmit, submitting }) {
-  const [qty, setQty] = useState({});
-
-  const lines = useMemo(
-    () =>
-      extras
-        .map((e) => ({ ...e, quantity: Number(qty[e.type]) || 0 }))
-        .filter((e) => e.quantity > 0),
-    [extras, qty],
-  );
-  const total = lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
-  const invalid = extras.some((e) => {
-    const q = Number(qty[e.type]);
-    return qty[e.type] && (!Number.isInteger(q) || q < e.min || q > e.max);
-  });
+export default function ExtrasOrderForm({ packages, onSubmit, submitting }) {
+  const [typed, setTyped] = useState({});
+  const order = buildOrder(packages, typed);
 
   const submit = (event) => {
     event.preventDefault();
-    onSubmit(lines.map((l) => ({ type: l.type, quantity: l.quantity })));
+    onSubmit(order.items);
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-2xl border border-white/[0.06] bg-[#1C1F22] p-4 sm:p-6">
+    <form onSubmit={submit} className="space-y-5 rounded-2xl border border-white/[0.06] bg-[#1C1F22] p-4 sm:p-6">
       <h2 className="text-lg font-black uppercase tracking-tighter text-white">Order extras</h2>
-      <div className="grid gap-4 md:grid-cols-2">
-        {extras.map((e) => (
-          <label key={e.type} className="block rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-            <span className="block text-sm font-black uppercase tracking-tight text-white">{TYPE_LABELS[e.type]}</span>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-500">
-              {formatBirr(e.unitPrice)} {e.unit}
-            </span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={e.min}
-              max={e.max}
-              step="1"
-              value={qty[e.type] ?? ""}
-              onChange={(ev) => setQty((q) => ({ ...q, [e.type]: ev.target.value }))}
-              placeholder={`0 (max ${e.max})`}
-              aria-label={`${TYPE_LABELS[e.type]} quantity`}
-              className="mt-3 h-12 w-full rounded-xl border border-white/[0.08] bg-[#121417] px-3 text-base font-bold text-white placeholder:text-gray-600 focus:border-[#FF7A00]/50 focus:outline-none"
-            />
-          </label>
-        ))}
-      </div>
+      {Object.entries(KIND_TITLES).map(([kind, title]) => {
+        const group = packages.filter((p) => p.kind === kind);
+        if (!group.length) return null;
+        return (
+          <section key={kind} aria-label={title}>
+            <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">{title}</h3>
+            <div className="mt-2 grid gap-3 md:grid-cols-2">
+              {group.map((pkg) => (
+                <PackageCard
+                  key={pkg.id}
+                  pkg={pkg}
+                  value={typed[pkg.id] ?? ""}
+                  onChange={(value) => setTyped((t) => ({ ...t, [pkg.id]: value }))}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
-        <p className="text-sm text-gray-400">
-          Total <span className="ml-2 text-xl font-black text-white">{formatBirr(total)}</span>
-        </p>
+        <div>
+          <p className="text-sm text-gray-400">
+            Total <span className="ml-2 text-xl font-black text-white">{formatBirr(order.total)}</span>
+          </p>
+          {order.lines.length ? (
+            <p className="mt-1 text-xs text-gray-500">
+              {order.lines
+                .map((l) => `${l.pkg.name}: ${l.units} ${unitWords(l.pkg.kind, l.units)}`)
+                .join(" · ")}
+            </p>
+          ) : null}
+        </div>
         <button
           type="submit"
-          disabled={submitting || lines.length === 0 || invalid}
+          disabled={submitting || order.lines.length === 0 || order.invalid}
           className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FF7A00] px-8 text-[11px] font-black uppercase tracking-widest text-white transition-colors hover:bg-white hover:text-[#FF7A00] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
           {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Place order
         </button>
       </div>
-      {invalid ? (
-        <p className="text-xs text-red-400">Quantities must be whole numbers within the shown limits.</p>
+      {order.invalid ? (
+        <p role="alert" className="text-xs text-red-400">Quantities must be whole numbers within the shown limits.</p>
       ) : null}
     </form>
   );

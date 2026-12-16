@@ -6,6 +6,7 @@ import { EyeOff, Eye, Loader2, ArrowRight } from "lucide-react";
 import { useService } from "@/Context/ServiceContext";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
+import { tx } from "@/i18n";
 
 const LoginUser = () => {
   const navigate = useNavigate();
@@ -32,7 +33,7 @@ const LoginUser = () => {
         queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "user" });
         queryClient.removeQueries({ queryKey: ["user"] });
         await queryClient.refetchQueries({ queryKey: ["user"] });
-        toast.success("Logged in successfully");
+        toast.success(tx("Logged in successfully"));
         if (data.role === "admin" || data.role === "club_owner") {
           window.location.href = "/admin/home";
           return;
@@ -45,13 +46,13 @@ const LoginUser = () => {
       }
     },
     onError: (err) => {
-      setError(err.response?.data?.message || "Something went wrong.");
+      setError(err.response?.data?.message || tx("Something went wrong."));
     },
   });
 
   const handleSignin = (e) => {
     e.preventDefault();
-    if (!useremail || !password) return setError("All fields are required");
+    if (!useremail || !password) return setError(tx("All fields are required"));
     setError("");
     mutation.mutate({ email: useremail, password });
   };
@@ -78,10 +79,10 @@ const LoginUser = () => {
       {/* ── HEADING ── */}
       <div className="flex flex-col gap-1">
         <h2 className="text-2xl lg:text-3xl font-black tracking-tight text-white">
-          Welcome Back
+          {tx("Welcome Back")}
         </h2>
         <p className="text-[13px] text-white/40 leading-snug">
-          Log in to your Paysso account
+          {tx("Log in to your Paysso account")}
         </p>
       </div>
 
@@ -111,7 +112,7 @@ const LoginUser = () => {
             className="text-[10px] font-black uppercase tracking-[0.2em] ml-0.5"
             style={{ color: "#c9a88a" }}
           >
-            Email
+            {tx("Email")}
           </label>
           <input id="loginuse-1"
             autoFocus
@@ -140,7 +141,7 @@ const LoginUser = () => {
             className="text-[10px] font-black uppercase tracking-[0.2em] ml-0.5"
             style={{ color: "#c9a88a" }}
           >
-            Password
+            {tx("Password")}
           </label>
           <div className="relative">
             <input id="loginuse-2"
@@ -164,7 +165,7 @@ const LoginUser = () => {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-label={showPassword ? tx("Hide password") : tx("Show password")}
               className="absolute right-4 top-1/2 -translate-y-1/2 transition-colors"
               style={{ color: "rgba(201,168,138,0.5)" }}
             >
@@ -185,7 +186,7 @@ const LoginUser = () => {
               className="text-[11px] font-semibold"
               style={{ color: "#9a8070" }}
             >
-              Remember me
+              {tx("Remember me")}
             </span>
           </label>
           <button
@@ -194,7 +195,7 @@ const LoginUser = () => {
             className="min-h-10 px-1 text-[12px] font-bold transition-colors hover:text-white"
             style={{ color: "#FF7A00" }}
           >
-            Forgot password?
+            {tx("Forgot password?")}
           </button>
         </div>
 
@@ -213,7 +214,7 @@ const LoginUser = () => {
             <Loader2 className="animate-spin" size={20} />
           ) : (
             <>
-              Login
+              {tx("Login")}
               <ArrowRight size={18} strokeWidth={3} />
             </>
           )}
@@ -229,7 +230,7 @@ const LoginUser = () => {
             className="text-[9px] font-black uppercase tracking-[0.25em] shrink-0"
             style={{ color: "rgba(154,128,112,0.7)" }}
           >
-            or continue with
+            {tx("or continue with")}
           </span>
           <div
             className="h-px flex-1"
@@ -271,19 +272,19 @@ const LoginUser = () => {
               fill="#34A853"
             />
           </svg>
-          Continue with Google
+          {tx("Continue with Google")}
         </button>
       </form>
 
       {/* FOOTER */}
       <p className="text-sm text-center" style={{ color: "#9a8070" }}>
-        New to Paysso?{" "}
+        {tx("New to Paysso?")}{" "}
         <a
           href="/sign_up"
           className="font-bold hover:underline transition-all"
           style={{ color: "#FF7A00" }}
         >
-          Create account
+          {tx("Create account")}
         </a>
       </p>
     </motion.div>

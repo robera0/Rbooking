@@ -5,6 +5,8 @@ import { TicketModel } from "../models/ticket.model.js";
 import { UserModel } from "../models/user.model.js";
 import { ProfileModel } from "../models/profile.model.js";
 import { checkInSeat, parseSeatToken } from "./ticketSeats.service.js";
+import { buyerName } from "./scanDetails.service.js";
+import { checkInInvitation, InvitationError } from "./invitation.service.js";
 
 // An AppError so the shared error handler turns it into the right HTTP status.
 export class ScanError extends AppError {
@@ -31,6 +33,8 @@ async function describe(userTicket, outcome) {
       orderNo: userTicket.orderNo,
       name: tier?.name ?? userTicket.ticketType ?? "Ticket",
       quantity: userTicket.quantity,
+      // The whole order, even when one person of a group is entering.
+      amount: userTicket.totalAmount ?? 0,
     },
     event: {
       id: event?._id ?? null,
@@ -39,8 +43,44 @@ async function describe(userTicket, outcome) {
       timezone: event?.dates?.timezone ?? null,
     },
     holder: {
-      name: profile?.fullName || user?.email || "Unknown",
+      name:
+        userTicket.channel === "door"
+          ? await buyerName(userTicket)
+          : profile?.fullName || user?.email || "Unknown",
       email: user?.email ?? null,
+    },
+  };
+}
+
+// A guest invitation, answered in the same shape as a ticket. Returns null
+// when the code is not an invitation.
+async function scanInvitation(token, scannerId, eventId) {
+  let result;
+  try {
+    result = await checkInInvitation(token, scannerId, { allEvents: true, eventId });
+  } catch (error) {
+    if (error instanceof InvitationError) throw new ScanError(error.status, error.message);
+    throw error;
+  }
+  if (!result) return null;
+  if (result.status === "invalid") throw new ScanError(403, "Invitation is not valid");
+
+  const { invitation } = result;
+  const event = await Event.findById(invitation.eventId).select("name dates").lean();
+  return {
+    type: "invitation",
+    outcome: result.status === "ok" ? "checked_in" : "already_scanned",
+    scannedAt: invitation.checkedInAt,
+    ticket: { userTicketId: null, orderNo: token, name: "Invitation", quantity: 1 },
+    event: {
+      id: invitation.eventId,
+      name: event?.name ?? result.eventName ?? "Unknown event",
+      startsAt: event?.dates?.start?.dateTime ?? null,
+      timezone: event?.dates?.timezone ?? null,
+    },
+    holder: {
+      name: invitation.guestName || "Guest",
+      email: invitation.email || null,
     },
   };
 }
@@ -55,6 +95,11 @@ export async function scanAnyTicket(token, scannerId, eventId = null) {
   }
   const seatScan = parseSeatToken(token);
   const orderNo = seatScan?.orderNo ?? token.trim();
+
+  if (!seatScan) {
+    const invited = await scanInvitation(orderNo, scannerId, eventId);
+    if (invited) return invited;
+  }
 
   if (eventId) {
     const scoped = await UserTicketModel.findOne({ orderNo })
@@ -102,7 +147,12 @@ export async function scanAnyTicket(token, scannerId, eventId = null) {
     },
     { new: true },
   );
-  if (checkedIn) return describe(checkedIn, "checked_in");
+  if (checkedIn) {
+    // Some of the group may already be inside on their own seat QRs.
+    const answer = await describe(checkedIn, "checked_in");
+    const admit = checkedIn.quantity - (checkedIn.seatCheckIns?.length ?? 0);
+    return { ...answer, ticket: { ...answer.ticket, quantity: admit } };
+  }
 
   const existing = await UserTicketModel.findOne({ orderNo });
   if (!existing) throw new ScanError(404, "Ticket not found.");

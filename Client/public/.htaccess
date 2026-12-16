@@ -11,6 +11,10 @@
   RewriteCond %{HTTPS} off
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+  # A missing build file must be a real "not found", not the home page, so an
+  # open tab from before an upload knows to reload itself.
+  RewriteRule ^assets/ - [L]
+
   # SPA client-side routing fallback: serve index.html for any request that
   # doesn't match a real file/directory, so routes like /login or
   # /admin/home work on direct visit or refresh, not just via in-app
@@ -22,8 +26,8 @@
 </IfModule>
 
 # Caching rules. The page (index.html) must always be re-checked, so a deploy
-# reaches phones and PCs straight away. The built script and style files (index-XXXX.js/.css)
-# have a new name every build, so they can be kept for a year. Without this, browsers keep an old
+# reaches phones and PCs straight away. The built script and style files (name-XXXXXXXX.js/.css)
+# get a new name whenever they change, so they can be kept for a year. Without this, browsers keep an old
 # index.html for hours and run the old site against the new server, which
 # shows "Something went wrong" until a hard refresh.
 <IfModule mod_headers.c>
@@ -33,7 +37,11 @@
   <FilesMatch "^_redirects$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  <FilesMatch "^index-[A-Za-z0-9_-]+\.(js|css)$">
+  <FilesMatch "-[A-Za-z0-9_-]{8}\.(js|css)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  # Pictures and the login video rarely change: keep them for a week.
+  <FilesMatch "\.(jpg|jpeg|png|webp|svg|ico|mp4|JPG)$">
+    Header set Cache-Control "public, max-age=604800"
   </FilesMatch>
 </IfModule>

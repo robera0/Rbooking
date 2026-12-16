@@ -1,4 +1,4 @@
-import { isEventPassed8Hours } from "./utils.js";
+import { isEventPassed8Hours } from "./eventEnded.js";
 
 // An event counts as sold out when it has no ticket types, has already
 // happened, or every ticket type has no seats left. A ticket type whose seat

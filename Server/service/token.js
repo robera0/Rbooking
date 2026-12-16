@@ -5,12 +5,20 @@ dotenv.config();
 export const ACCESS_TOKEN_SECRET = process.env.ACCESS_TOKEN_SECRET;
 export const REFRESH_TOKEN_SECRET = process.env.REFRESH_TOKEN_SECRET;
 
+// How long someone stays signed in. The refresh token lasts the whole time;
+// the access token stays short and is renewed from it, so an account that is
+// suspended (its refresh tokens are removed) is shut out within days.
+export const ACCESS_TOKEN_DAYS = 3;
+export const SESSION_DAYS = 90;
+// Signed-in devices kept per account; the oldest is dropped beyond this.
+export const MAX_SESSIONS = 15;
+
 export const generateAccessToken = (user) => {
-  return jwt.sign(user, ACCESS_TOKEN_SECRET, { expiresIn: "3d" });
+  return jwt.sign(user, ACCESS_TOKEN_SECRET, { expiresIn: `${ACCESS_TOKEN_DAYS}d` });
 };
 
 export const generateRefreshToken = (user) => {
-  return jwt.sign(user, REFRESH_TOKEN_SECRET, { expiresIn: "3d" });
+  return jwt.sign(user, REFRESH_TOKEN_SECRET, { expiresIn: `${SESSION_DAYS}d` });
 };
 
 // Short-lived, self-contained token used to hand off the Google OAuth

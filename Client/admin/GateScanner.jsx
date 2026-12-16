@@ -15,6 +15,7 @@ import {
   Scan,
 } from "lucide-react";
 import { useService } from "@/Context/ServiceContext";
+import ScanDetails from "./ScanDetails";
 
 /* ── Ambient orb decoration ── */
 const Orb = ({ className }) => (
@@ -186,12 +187,17 @@ const GateScanner = () => {
         setScanResult({
           success: true,
           message: data.message || "Entry Granted!",
-          ticket: data.userTicket,
+          scan: data.scan,
+          invitation: data.invitation,
         });
       } else {
         setScanResult({
           success: false,
           message: data.message || "Entry Denied",
+          scan: data.scan,
+          invitation: data.guestName
+            ? { guestName: data.guestName, checkedInAt: data.scannedAt }
+            : undefined,
         });
       }
     } catch (err) {
@@ -390,36 +396,7 @@ const GateScanner = () => {
                       </div>
                     </div>
 
-                    {scanResult.ticket && (
-                      <div className="pt-2 border-t border-emerald-500/20 space-y-1 text-xs">
-                        <div className="flex justify-between">
-                          <span className="text-gray-400 font-medium">
-                            Order:
-                          </span>
-                          <span className="font-mono font-bold text-white">
-                            #{scanResult.ticket.orderNo}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-400 font-medium">
-                            Qty:
-                          </span>
-                          <span className="font-bold text-white">
-                            {scanResult.ticket.quantity || 1}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-400 font-medium">
-                            Ticket:
-                          </span>
-                          <span className="font-bold text-white">
-                            {scanResult.ticket.ticketId?.name ||
-                              scanResult.ticket.ticketType ||
-                              "—"}
-                          </span>
-                        </div>
-                      </div>
-                    )}
+                    <ScanDetails scan={scanResult.scan} invitation={scanResult.invitation} />
                   </div>
                 ) : (
                   /* Denied State */
@@ -434,6 +411,7 @@ const GateScanner = () => {
                       <p className="text-xs font-bold text-gray-200 mt-0.5 leading-relaxed">
                         {scanResult.message}
                       </p>
+                      <ScanDetails scan={scanResult.scan} invitation={scanResult.invitation} />
                     </div>
                   </div>
                 )}

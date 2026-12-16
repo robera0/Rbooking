@@ -3,15 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/P_logo.png" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Irish+Grover&display=swap"
-      rel="stylesheet"
-    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Open the connections the first screen needs before the code asks. -->
+    <link rel="preconnect" href="https://api.paysso.et" crossorigin="use-credentials" />
+    <link rel="preconnect" href="https://res.cloudinary.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fonts load in the background so text shows straight away. -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Onest:wght@100..900&family=Poppins:wght@400;500;600;700;800;900&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
     <title>Paysso</title>
+    <style>
+      /* Shown until the app has loaded, so visitors never see a blank page. */
+      body { margin: 0; background: #121417; }
+      .boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+      .boot img { width: 56px; height: 56px; animation: boot 1.2s ease-in-out infinite alternate; }
+      @keyframes boot { from { opacity: 0.35; } to { opacity: 1; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot"><img src="/P_logo.png" alt="Paysso" /></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

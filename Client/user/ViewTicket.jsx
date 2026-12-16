@@ -20,6 +20,8 @@ import PostponedBanner from "./components/PostponedBanner";
 import { isDateTbd } from "@/lib/postponed";
 import { useQrWithLogo } from "@/lib/useQrWithLogo";
 import GroupEntry from "./components/GroupEntry";
+import { formatDate, tx } from "@/i18n";
+import { IMAGE_WIDTH, sizedImage } from "@/lib/imageUrl";
 
 /* ─── design tokens ─── */
 const SURFACE = "bg-[#111214]";
@@ -36,7 +38,7 @@ const TIER = {
   regular: { accent: "#facc15", label: "Regular", bg: "rgba(250,204,21,0.08)" },
   default: {
     accent: "#FF7A00",
-    label: "General Admission",
+    label: tx("General Admission"),
     bg: "rgba(255,122,0,0.08)",
   },
 };
@@ -133,7 +135,7 @@ const ViewTicket = () => {
             size={15}
             className="group-hover:-translate-x-0.5 transition-transform"
           />
-          My Tickets
+          {tx("My Tickets")}
         </motion.button>
 
         {/* ── loading ── */}
@@ -149,7 +151,7 @@ const ViewTicket = () => {
             className={`rounded-2xl ${SURFACE} border ${BORDER} p-8 text-center`}
           >
             <p className="text-[14px] font-medium text-[#f4f4f5] mb-1">
-              Ticket not found
+              {tx("Ticket not found")}
             </p>
             <p className="text-[12px] text-[#6b7280]">
               {getFriendlyErrorMessage(error)}
@@ -172,10 +174,10 @@ const ViewTicket = () => {
             {/* page title */}
             <div className="mb-5">
               <h1 className="text-[20px] font-semibold text-[#f4f4f5]">
-                Ticket Details
+                {tx("Ticket Details")}
               </h1>
               <p className="text-[13px] text-[#6b7280] mt-0.5">
-                Your entry pass for this event
+                {tx("Your entry pass for this event")}
               </p>
             </div>
 
@@ -188,11 +190,12 @@ const ViewTicket = () => {
                 {/* event banner */}
                 <div className="relative h-36 md:h-48 overflow-hidden">
                   <img
-                    src={
+                    src={sizedImage(
                       event?.pictures?.[0] ||
-                      event?.pictures?.[1] ||
-                      "/Login.jpg"
-                    }
+                        event?.pictures?.[1] ||
+                        "/Login.jpg",
+                      IMAGE_WIDTH.card,
+                    )}
                     alt={event?.name}
                     className="w-full h-full object-cover"
                   />
@@ -226,23 +229,23 @@ const ViewTicket = () => {
                 <div className="px-6 flex-1 py-2">
                   <Detail
                     icon={Calendar}
-                    label="Date"
+                    label={tx("Date")}
                     value={
                       isDateTbd(event)
-                        ? "To be announced"
+                        ? tx("To be announced")
                         : localDate
-                        ? moment(localDate).format("dddd, MMMM D, YYYY")
+                        ? formatDate(moment(localDate), "dddd, MMMM D, YYYY")
                         : "TBA"
                     }
                   />
                   <Detail
                     icon={Clock}
-                    label="Time"
-                    value={localTime ? localTime.slice(0, 5) : "Check venue"}
+                    label={tx("Time")}
+                    value={localTime ? localTime.slice(0, 5) : tx("Check venue")}
                   />
                   <Detail
                     icon={MapPin}
-                    label="Venue"
+                    label={tx("Venue")}
                     value={
                       event?.links?.venues?.name ||
                       event?._embedded?.venues?.[0]?.name ||
@@ -254,29 +257,29 @@ const ViewTicket = () => {
                     <>
                       <Detail
                         icon={Tag}
-                        label="Quantity"
+                        label={tx("Quantity")}
                         value={`×${ticketsinfo.ticket.quantity}`}
                       />
                       <Detail
                         icon={Tag}
-                        label="Total paid"
+                        label={tx("Total paid")}
                         value={
                           ticketsinfo.ticket.totalAmount
-                            ? `${Number(ticketsinfo.ticket.totalAmount).toLocaleString()} ETB`
-                            : "Free"
+                            ? tx("{amount} ETB", { amount: Number(ticketsinfo.ticket.totalAmount).toLocaleString() })
+                            : tx("Free")
                         }
                       />
                     </>
                   )}
-                  <Detail icon={Hash} label="Order #" value={orderNo || "—"} />
+                  <Detail icon={Hash} label={tx("Order #")} value={orderNo || "—"} />
                   <Detail
                     icon={Tag}
-                    label="Ticket ID"
+                    label={tx("Ticket ID")}
                     value={`#${parseInt(ticketId?.slice(-6), 16)}`}
                   />
                   <Detail
                     icon={ShieldCheck}
-                    label="Status"
+                    label={tx("Status")}
                     value={
                       ticketsinfo?.ticket?.status
                         ? ticketsinfo.ticket.status.toUpperCase()
@@ -286,7 +289,7 @@ const ViewTicket = () => {
                   {ticketsinfo?.ticket?.receiptUrl && (
                     <Detail
                       icon={Hash}
-                      label="Receipt URL"
+                      label={tx("Receipt URL")}
                       value={ticketsinfo.ticket.receiptUrl}
                     />
                   )}
@@ -323,16 +326,16 @@ const ViewTicket = () => {
                     <img
                       src={qrSrc || "/qr-code.png"}
                       className="w-56 h-56 sm:w-64 sm:h-64 md:w-40 md:h-40 object-contain"
-                      alt="Entry QR Code"
+                      alt={tx("Entry QR Code")}
                       onError={(e) => { e.target.src = "/qr-code.png"; }}
                     />
                   </div>
                   <div className="text-center">
                     <p className="text-[11px] font-semibold text-[#6b7280] uppercase tracking-widest">
-                      Scan at entry
+                      {tx("Scan at entry")}
                     </p>
                     <p className="text-[10px] text-[#4b4d52] mt-0.5">
-                      Present this code to venue staff
+                      {tx("Present this code to venue staff")}
                     </p>
                   </div>
                   <button
@@ -340,7 +343,7 @@ const ViewTicket = () => {
                     className="mt-1 min-h-11 px-3 text-[12px] font-medium text-[#FF7A00] hover:text-white transition-colors flex items-center gap-1.5"
                   >
                     <Download size={12} />
-                    Download QR Code
+                    {tx("Download QR Code")}
                   </button>
                   </div>
                   </GroupEntry>
@@ -353,7 +356,7 @@ const ViewTicket = () => {
                 >
                   <div className="flex items-center gap-2 text-[11px] text-[#4b4d52] font-medium">
                     <ShieldCheck size={12} className="text-[#4b4d52]" />
-                    Secured by Paysso
+                    {tx("Secured by Paysso")}
                   </div>
                   <p className="text-[10px] text-[#4b4d52]">
                     #{ticketId?.slice(-8).toUpperCase()}
@@ -370,11 +373,11 @@ const ViewTicket = () => {
               className="mt-4 w-full flex items-center justify-center gap-2.5 py-3.5 rounded-2xl text-[13px] font-semibold text-black bg-[#FF7A00] hover:bg-[#ff8f1f] transition-colors"
             >
               <Download size={15} />
-              Download Ticket
+              {tx("Download Ticket")}
             </motion.button>
 
             <p className="text-center text-[11px] text-[#4b4d52] mt-6">
-              &copy; 2026 Paysso. All rights reserved.
+              {tx("© 2026 Paysso. All rights reserved.")}
             </p>
           </motion.div>
         )}

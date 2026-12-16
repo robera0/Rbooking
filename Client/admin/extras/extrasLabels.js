@@ -1,8 +1,3 @@
-export const TYPE_LABELS = {
-  wristband: "Wristbands",
-  gate_staff: "Gate staff",
-};
-
 export const STATUS_LABELS = {
   pending_payment: "Awaiting payment",
   paid: "Paid",

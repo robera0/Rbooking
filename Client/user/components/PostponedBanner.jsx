@@ -4,6 +4,7 @@ import {
   postponedHeadline,
   originalDateLabel,
 } from "@/lib/postponed";
+import { tx } from "@/i18n";
 
 // Shown on a postponed event, and on a buyer's own ticket for one. Nothing
 // is rendered for an event that has not been postponed.
@@ -23,7 +24,7 @@ const PostponedBanner = ({ event, holder = false, className = "" }) => {
         </p>
         {original && (
           <p className="mt-0.5 text-xs text-yellow-200/70">
-            It was scheduled for {original}.
+            {tx("It was scheduled for {date}.", { date: original })}
           </p>
         )}
       </div>

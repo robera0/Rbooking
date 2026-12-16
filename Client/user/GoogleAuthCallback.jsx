@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, Navigate } from "react-router-dom";
 import api from "@/Context/api/api.config";
+import { tx } from "@/i18n";
 
 const GoogleAuthCallback = () => {
   const [searchParams] = useSearchParams();
@@ -46,7 +47,7 @@ const GoogleAuthCallback = () => {
       <div className="flex flex-col items-center gap-4">
         <div className="w-12 h-12 border-4 border-[#FF7A00] border-t-transparent rounded-full animate-spin" />
         <span className="text-white font-black uppercase tracking-widest text-xs">
-          Signing you in...
+          {tx("Signing you in...")}
         </span>
       </div>
     </div>

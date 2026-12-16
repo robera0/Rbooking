@@ -13,11 +13,13 @@ import { useService } from "@/Context/ServiceContext";
 import { useWishlistMutation } from "./api/addwishlist.api.jsx";
 import { isEventPassed8Hours } from "@/lib/utils";
 import EventTile from "./components/EventTile";
+import { tx } from "@/i18n";
+import { eventPath } from "@/lib/eventLink";
 
 const SORT_OPTIONS = [
-  { id: 1, label: "Recently added", value: "recently" },
-  { id: 2, label: "Most popular", value: "popular" },
-  { id: 3, label: "Top rated", value: "top" },
+  { id: 1, label: tx("Recently added"), value: "recently" },
+  { id: 2, label: tx("Most popular"), value: "popular" },
+  { id: 3, label: tx("Top rated"), value: "top" },
 ];
 
 const GRID_CLASS =
@@ -42,7 +44,7 @@ const Wishlist = () => {
 
   useEffect(() => {
     if (wishlistIsError) {
-      toast.error("Couldn't load your wishlist. Please try again.", {
+      toast.error(tx("Couldn't load your wishlist. Please try again."), {
         id: "wishlist-error",
         style: {
           background: "#121417",
@@ -88,10 +90,10 @@ const Wishlist = () => {
     clickEvent.preventDefault();
     clickEvent.stopPropagation();
 
-    const shareUrl = `${window.location.origin}/events/${eventData?._id}`;
+    const shareUrl = `${window.location.origin}${eventPath(eventData)}`;
     const sharePayload = {
-      title: eventData?.name || "Check out this event",
-      text: eventData?.desc || `Get your tickets for ${eventData?.name || ""}`,
+      title: eventData?.name || tx("Check out this event"),
+      text: eventData?.desc || tx("Get your tickets for {name}", { name: eventData?.name || "" }),
       url: shareUrl,
     };
 
@@ -108,16 +110,16 @@ const Wishlist = () => {
 
     try {
       await navigator.clipboard.writeText(shareUrl);
-      toast.success("Event link copied", { id: "copy-success" });
+      toast.success(tx("Event link copied"), { id: "copy-success" });
     } catch {
-      toast.error("Failed to copy link.", { id: "copy-error" });
+      toast.error(tx("Failed to copy link."), { id: "copy-error" });
     }
   };
 
   const hrefFor = (item) =>
     item?.ticketId?._id
-      ? `/events/${item.eventId._id}/tickets/${item.ticketId._id}`
-      : `/events/${item?.eventId?._id}`;
+      ? `${eventPath(item.eventId)}/tickets/${item.ticketId._id}`
+      : eventPath(item?.eventId);
 
   return (
     <div className="min-h-screen bg-[#121417] pb-28 text-white">
@@ -126,17 +128,17 @@ const Wishlist = () => {
         <header className="flex flex-col gap-6 pt-10 sm:flex-row sm:items-end sm:justify-between sm:pt-14">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#FF7A00]">
-              Saved events
+              {tx("Saved events")}
             </p>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-              Your Wishlist
+              {tx("Your Wishlist")}
             </h1>
             <p className="mt-3 text-sm text-gray-400">
               {items.length === 0
-                ? "Nothing saved yet"
-                : `${items.length} saved ${
-                    items.length === 1 ? "event" : "events"
-                  }`}
+                ? tx("Nothing saved yet")
+                : tx(items.length === 1 ? "{count} saved event" : "{count} saved events", {
+                    count: items.length,
+                  })}
             </p>
           </div>
 
@@ -186,16 +188,16 @@ const Wishlist = () => {
                 <Heart size={26} className="text-gray-700" />
               </div>
               <h2 className="text-2xl font-semibold tracking-tight">
-                Nothing saved yet
+                {tx("Nothing saved yet")}
               </h2>
               <p className="mt-2 max-w-sm text-sm text-gray-500">
-                Tap the heart on any event and it will show up here.
+                {tx("Tap the heart on any event and it will show up here.")}
               </p>
               <Link
                 to="/event"
                 className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#FF7A00] px-7 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-black transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] focus-visible:ring-offset-4 focus-visible:ring-offset-[#121417]"
               >
-                Find events <ArrowRight size={14} />
+                {tx("Find events")} <ArrowRight size={14} />
               </Link>
             </motion.div>
           ) : (
@@ -240,7 +242,7 @@ const Wishlist = () => {
                 to="/event"
                 className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] px-7 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-white transition hover:border-[#FF7A00] hover:text-[#FF7A00]"
               >
-                <Ticket size={14} /> Browse more events
+                <Ticket size={14} /> {tx("Browse more events")}
               </Link>
             </div>
           )}

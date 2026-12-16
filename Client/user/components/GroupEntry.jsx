@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import api from "@/Context/api/api.config";
 import { useQrWithLogo } from "@/lib/useQrWithLogo";
+import { tx } from "@/i18n";
 
 const download = (dataUrl, name) => {
   const link = document.createElement("a");
@@ -18,20 +19,20 @@ function SeatCard({ seat, total, orderNo }) {
   return (
     <div className="flex flex-col items-center gap-2">
       <p className="text-[11px] font-semibold uppercase tracking-widest text-[#9ca3af]">
-        Person {seat.seat} of {total}
+        {tx("Person {number} of {total}", { number: seat.seat, total })}
       </p>
       <div className={`rounded-2xl bg-white p-3 ${seat.used ? "opacity-30" : ""}`}>
-        <img src={src || seat.qrCode} alt={`Entry QR for person ${seat.seat}`} className="h-56 w-56 object-contain md:h-40 md:w-40" />
+        <img src={src || seat.qrCode} alt={tx("Entry QR for person {number}", { number: seat.seat })} className="h-56 w-56 object-contain md:h-40 md:w-40" />
       </div>
       {seat.used ? (
-        <p className="text-[11px] font-semibold text-yellow-400">Already used</p>
+        <p className="text-[11px] font-semibold text-yellow-400">{tx("Already used")}</p>
       ) : (
         <button
           type="button"
           onClick={() => download(src || seat.qrCode, `QR-${orderNo}-person-${seat.seat}.png`)}
           className="flex items-center gap-1.5 text-[11px] font-medium text-[#FF7A00] hover:text-white"
         >
-          <Download size={12} /> Download to send
+          <Download size={12} /> {tx("Download to send")}
         </button>
       )}
     </div>
@@ -59,23 +60,23 @@ export default function GroupEntry({ quantity, status, ticketId, orderNo, childr
     <div className="flex w-full flex-col items-center gap-4">
       <div className="flex items-center gap-2">
         <span className="rounded-lg bg-[#FF7A00] px-2 py-0.5 text-sm font-bold text-black">×{quantity}</span>
-        <span className="text-[12px] text-[#9ca3af]">Admits {quantity} people</span>
+        <span className="text-[12px] text-[#9ca3af]">{tx("Admits {count} people", { count: quantity })}</span>
       </div>
 
       {canSplit && (
         <div className="flex w-full max-w-xs rounded-full border border-white/10 p-1">
           <button type="button" aria-pressed={!separate} className={tab(!separate)} onClick={() => setSeparate(false)}>
-            Enter together
+            {tx("Enter together")}
           </button>
           <button type="button" aria-pressed={separate} className={tab(separate)} onClick={() => setSeparate(true)}>
-            Enter separately
+            {tx("Enter separately")}
           </button>
         </div>
       )}
 
       {!separate && children}
-      {separate && isPending && <p className="text-[12px] text-[#6b7280]">Loading...</p>}
-      {separate && isError && <p className="text-[12px] text-red-400">Could not load the separate codes. Try again.</p>}
+      {separate && isPending && <p className="text-[12px] text-[#6b7280]">{tx("Loading...")}</p>}
+      {separate && isError && <p className="text-[12px] text-red-400">{tx("Could not load the separate codes. Try again.")}</p>}
       {separate &&
         (seats || []).map((seat) => (
           <SeatCard key={seat.seat} seat={seat} total={quantity} orderNo={orderNo} />

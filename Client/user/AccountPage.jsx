@@ -1,3 +1,4 @@
+import { useState } from "react";
 import React from "react";
 import { Ticket } from "lucide-react";
 import { motion } from "framer-motion";
@@ -6,6 +7,8 @@ import { useNavigate } from "react-router-dom";
 import LoginUser from "./LoginUser";
 import SignUp from "./SignUp";
 import ForgotPassword from "./ForgotPassword";
+import { tx } from "@/i18n";
+import LanguageSwitch from "@/components/LanguageSwitch";
 
 /* ── ambient orb ── */
 const Orb = ({ className }) => (
@@ -16,6 +19,7 @@ const Orb = ({ className }) => (
 
 const AccountPage = ({ pa, mode = "login" }) => {
   const navigate = useNavigate();
+  const [isWide] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
 
   const ContentComponent = mode === "login" ? LoginUser : mode === "forgot" ? ForgotPassword : SignUp;
 
@@ -56,14 +60,15 @@ const AccountPage = ({ pa, mode = "login" }) => {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.3 }}
             onClick={() => navigate(-1)}
-            aria-label="Go back"
+            aria-label={tx("Go back")}
             className="w-10 h-10 flex items-center justify-center rounded-full bg-white/[0.06] border border-white/[0.08]"
           >
             <ArrowLeft size={18} className="text-white" />
           </motion.button>
+          <LanguageSwitch className="ml-auto mr-2" />
           <motion.button
             type="button"
-            aria-label="Help"
+            aria-label={tx("Help")}
             onClick={() => navigate("/contact")}
             initial={{ opacity: 0, x: 10 }}
             animate={{ opacity: 1, x: 0 }}
@@ -101,13 +106,18 @@ const AccountPage = ({ pa, mode = "login" }) => {
           {/* ── LEFT: BRAND PANEL ── */}
           <div className="w-[45%] p-16 flex flex-col justify-between border-r border-white/[0.05] relative overflow-hidden">
             {/* background video with zoom effect */}
-            <motion.video
-              src="/Screencast From 2026-04-24 05-03-04.mp4"
-              autoPlay
-              loop
-              muted
-              className="absolute inset-0 w-full h-full object-cover opacity-30 grayscale blur-[2px]"
-            />
+            {/* Only on wide screens: phones never see this panel, so they
+                shouldn't download the video. */}
+            {isWide && (
+              <motion.video
+                src="/login-bg.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="absolute inset-0 w-full h-full object-cover opacity-30 grayscale blur-[2px]"
+              />
+            )}
 
             {/* dark overlay for text contrast */}
             <div className="absolute inset-0 bg-black/40" />
@@ -140,9 +150,8 @@ const AccountPage = ({ pa, mode = "login" }) => {
               >
                 {pa || (
                   <>
-                    Access the{" "}
-                    <span className="text-[#FF7A00]">exclusive pulse</span> of
-                    the night.
+                    {tx("Access the")}{" "}
+                    <span className="text-[#FF7A00]">{tx("exclusive pulse")}</span> {tx("of the night.")}
                   </>
                 )}
               </motion.h2>

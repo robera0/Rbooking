@@ -9,13 +9,14 @@ import {
   subscribeSpotify,
   toggleSpotify,
 } from "./spotifyControl";
+import { tx } from "@/i18n";
 
 // The API gives us a controller whose play()/pause() can be driven by our own
 // button (a plain iframe cannot be clicked from outside its origin).
 
 // Renders nothing unless both values are valid. The src/uri is always built
 // from the validated type + id, never from an organizer's raw pasted URL.
-const SpotifyEmbed = ({ spotifyType, spotifyId, label = "Soundtrack", glow = false, hidden = false }) => {
+const SpotifyEmbed = ({ spotifyType, spotifyId, label = tx("Soundtrack"), glow = false, hidden = false }) => {
   const embedUrl = buildSpotifyEmbedUrl(spotifyType, spotifyId);
   const type = String(spotifyType).toLowerCase();
   const height = type === "track" ? 152 : 352;
@@ -113,7 +114,7 @@ const SpotifyEmbed = ({ spotifyType, spotifyId, label = "Soundtrack", glow = fal
             <button
               type="button"
               onClick={toggle}
-              aria-label={playing ? "Pause music" : "Play music"}
+              aria-label={playing ? tx("Pause music") : tx("Play music")}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FF7A00] text-black shadow-lg shadow-black/30 transition hover:scale-105 active:scale-95"
             >
               {playing ? (
@@ -129,7 +130,7 @@ const SpotifyEmbed = ({ spotifyType, spotifyId, label = "Soundtrack", glow = fal
           <div ref={hostRef} className="spotify-embed-host w-full" />
           {plainIframe && (
             <iframe
-              title="Spotify player"
+              title={tx("Spotify player")}
               src={embedUrl}
               width="100%"
               height={height}

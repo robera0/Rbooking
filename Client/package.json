@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test": "node --test src/lib admin/extras/"
+    "test": "node --test src/lib src/i18n admin/extras/"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

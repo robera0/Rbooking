@@ -1,7 +1,5 @@
 import React from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Listbox } from "@headlessui/react";
-import { faToggleOff, faToggleOn } from "@fortawesome/free-solid-svg-icons";
 import { Link } from "react-router-dom";
 import {
   Star,
@@ -14,6 +12,7 @@ import {
   Calendar,
   Zap,
   ToggleRightIcon,
+  ToggleLeftIcon,
   CheckCheck,
   ChevronDown,
   Search,
@@ -32,13 +31,7 @@ import {
   Copy,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { readRef } from "@/lib/referral";
-import { normalizeEthiopianPhone } from "@/lib/phone";
 import { signOut } from "@/lib/logout";
-import { useCbeEnabled } from "@/lib/useCbeEnabled";
-import BankTabs from "./BankTabs";
-import GuestDetails, { GuestSummary } from "./GuestDetails";
-import { firstGuestProblem, formIsOn } from "@/lib/registrationForm";
 import { createPortal } from "react-dom";
 import { Skeleton } from "boneyard-js/react";
 import { eventService } from "@/Context/ApiEvent";
@@ -50,6 +43,7 @@ import { motion } from "framer-motion";
 import "react-loading-skeleton/dist/skeleton.css";
 import { useQueryClient } from "@tanstack/react-query";
 import api from "@/Context/api/api.config";
+import { tx } from "@/i18n";
 export const ProtectedRoute = ({ children }) => {
   const { usererror, user, isUserLoading, isUserFetching } = eventService();
   const location = useLocation();
@@ -94,6 +88,7 @@ export const SuperAdminRoute = ({ children }) => {
   return children;
 };
 export const Toggle = ({ name, toggle, toggleOn, action }) => {
+  const ToggleIcon = toggleOn ? ToggleRightIcon : ToggleLeftIcon;
   return (
     <div className="flex w-full justify-between">
       <h3 className="text-md w-64 text-left  text-white flex justify-center items-center font-semibold">
@@ -106,466 +101,15 @@ export const Toggle = ({ name, toggle, toggleOn, action }) => {
           if (toggle) toggle();
         }}
       >
-        <FontAwesomeIcon
-          className="text-3xl text-[#168FF4] transition ease-in-out duration-300"
-          icon={toggleOn ? faToggleOn : faToggleOff}
+        <ToggleIcon
+          size={36}
+          className="text-[#168FF4] transition ease-in-out duration-300"
         />
       </button>
     </div>
   );
 };
 
-export default function CheckoutModal({
-  isOpen,
-  onClose,
-  amount = 400,
-  name,
-  eventId,
-  ticketId,
-  paymentMethods = [],
-  registrationForm,
-}) {
-  const [phone, setPhone] = useState("");
-  // Events with a form collect one set of answers per ticket before payment.
-  const needsForm = formIsOn(registrationForm);
-  const formFields = needsForm ? registrationForm.fields : [];
-  const [guests, setGuests] = useState([]);
-  const [detailsDone, setDetailsDone] = useState(false);
-  const [guestProblem, setGuestProblem] = useState(null);
-  const cbeEnabled = useCbeEnabled();
-  const [chosenBank, setChosenBank] = useState("");
-  const usable = (paymentMethods || []).filter(
-    // Accounts switched off in Payment Settings are not offered to buyers.
-    (m) => m.isActive !== false && (m.provider !== "CBE" || cbeEnabled),
-  );
-  const banks = [...new Set(usable.map((m) => m.provider || "Telebirr"))];
-  const bank = banks.includes(chosenBank) ? chosenBank : banks[0];
-  const shownMethods = usable.filter((m) => (m.provider || "Telebirr") === bank);
-  const [isLoading, setIsLoading] = useState(false);
-  const [quantityStr, setQuantityStr] = useState("1");
-  const { setQuantity, API_URL } = useService();
-  // Referral code: starts from a remembered ?ref= link, checked with the server.
-  const [referralCode, setReferralCode] = useState(() =>
-    readRef(window.localStorage),
-  );
-  const [referralCheck, setReferralCheck] = useState({ state: "idle", name: "" });
-  const navigate = useNavigate();
-
-  const isFree = Number(amount) === 0;
-  const MAX_FREE_QUANTITY = 4;
-  const quantity = Math.min(
-    isFree ? MAX_FREE_QUANTITY : Infinity,
-    Math.max(1, parseInt(quantityStr) || 1),
-  );
-
-  const totalAmount = amount * quantity;
-
-  const copyNumberToClipboard = async (num) => {
-    try {
-      await navigator.clipboard.writeText(num);
-      import("react-hot-toast").then(({ default: toast }) =>
-        toast.success(`Copied ${num} to clipboard!`),
-      );
-    } catch {
-      // fallback for older browsers
-      const ta = document.createElement("textarea");
-      ta.value = num;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      import("react-hot-toast").then(({ default: toast }) =>
-        toast.success(`Copied ${num} to clipboard!`),
-      );
-    }
-  };
-
-  const continueToPayment = () => {
-    const problem = firstGuestProblem(formFields, guests, quantity);
-    setGuestProblem(problem);
-    if (problem) {
-      document.getElementById(`guest-${problem.person - 1}-${problem.fieldId}`)?.scrollIntoView({ block: "center" });
-      return;
-    }
-    setDetailsDone(true);
-  };
-
-  const handleConfirmAndPay = async () => {
-    // The number of tickets may have changed since the details were filled in.
-    if (needsForm && firstGuestProblem(formFields, guests, quantity)) {
-      setDetailsDone(false);
-      setGuestProblem(firstGuestProblem(formFields, guests, quantity));
-      return;
-    }
-    const validPhone = normalizeEthiopianPhone(phone);
-    if (!validPhone) {
-      const { default: toast } = await import("react-hot-toast");
-      toast.error(
-        phone.trim()
-          ? "Enter a valid mobile number, like 9xx xxx xxx."
-          : "Please enter your phone number to complete the purchase.",
-      );
-      return;
-    }
-    setIsLoading(true);
-    try {
-      const res = await api.post(`/api/auth/ticket/${ticketId}/purchase`, {
-        quantity,
-        phone: validPhone,
-        ...(needsForm && { attendees: guests.slice(0, quantity) }),
-        ...(referralCheck.state === "valid" && {
-          referralCode: referralCode.trim().toUpperCase(),
-        }),
-      });
-      const data = res.data;
-
-      if (totalAmount === 0) {
-        const { default: toast } = await import("react-hot-toast");
-        toast.success("Your free ticket is acquired successfully!", {
-          duration: 4000,
-        });
-
-        navigate(
-          eventId
-            ? `/tickets_home/${eventId}/${data.userTicket._id}`
-            : `/tickets_home/${data.userTicket._id}`,
-        );
-      } else {
-        const { default: toast } = await import("react-hot-toast");
-        toast.success(
-          "Your ticket is successfully held! Please complete your payment.",
-          { duration: 9000 },
-        );
-
-        navigate(`/tickets_home/verify/${data.userTicket._id}`, {
-          state: {
-            bank,
-            orderNo: data.userTicket.orderNo,
-            eventName: name,
-            eventId,
-            totalAmount,
-            quantity,
-          },
-        });
-      }
-      onClose();
-    } catch (error) {
-      const message =
-        (error?.response?.status < 500 && error?.response?.data?.message) ||
-        error.message ||
-        "Purchase failed. Please try again.";
-      import("react-hot-toast").then(({ default: toast }) =>
-        toast.error(message),
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const code = referralCode.trim();
-    if (!isOpen || !eventId || code.length < 3) {
-      setReferralCheck({ state: "idle", name: "" });
-      return undefined;
-    }
-    let cancelled = false;
-    setReferralCheck({ state: "checking", name: "" });
-    const timer = setTimeout(async () => {
-      try {
-        const res = await api.get(
-          `/api/events/${eventId}/referral/${encodeURIComponent(code)}`,
-        );
-        if (cancelled) return;
-        setReferralCheck(
-          res.data?.valid
-            ? { state: "valid", name: res.data.name }
-            : { state: "invalid", name: "" },
-        );
-      } catch {
-        if (!cancelled) setReferralCheck({ state: "idle", name: "" });
-      }
-    }, 400);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [referralCode, eventId, isOpen]);
-
-  // Freeze the page behind the sheet so only the sheet itself can scroll.
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
-  // Portal to <body>: the sheet stays pinned to the viewport bottom no matter
-  // where the user scrolled or which transformed ancestor it is rendered in.
-  return createPortal(
-    <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-md p-2 pb-[100px] sm:p-6">
-      <div
-        className="relative w-full max-w-[440px] max-h-[92dvh] overflow-y-auto overflow-x-hidden custom-scrollbar
-        rounded-[2.5rem] p-10 sheet-slide-up
-        bg-[#0A0A0B] border border-white/10 shadow-[0_32px_64px_rgba(0,0,0,0.8)]
-        text-[#F4F4F5]"
-      >
-        {/* Subtle Background Glow */}
-        <div className="absolute -top-24 -right-24 w-48 h-48 bg-[#FF7A00]/10 blur-[100px] pointer-events-none" />
-
-        {/* Header */}
-        <div className="flex justify-between items-start mb-10">
-          <div className="space-y-1">
-            <h2 className="text-3xl font-black italic uppercase tracking-tighter leading-none">
-              Checkout
-            </h2>
-            <p className="text-xs font-bold text-gray-500 uppercase italic">
-              {name}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 bg-white/5 border border-white/10 rounded-full hover:bg-white/10 transition"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        {needsForm && !detailsDone ? (
-          <div className="space-y-5">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-black">Guest details</p>
-              <label className="flex items-center gap-2 text-xs text-gray-400">
-                Tickets
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={quantityStr}
-                  onChange={(e) => /^[0-9]{0,2}$/.test(e.target.value) && setQuantityStr(e.target.value)}
-                  onBlur={() => setQuantityStr(String(quantity))}
-                  className="h-11 w-16 rounded-xl border border-white/10 bg-white/[0.03] text-center text-base font-bold outline-none focus:border-[#FF7A00]"
-                />
-              </label>
-            </div>
-            <GuestDetails fields={formFields} quantity={quantity} guests={guests} onChange={setGuests} problem={guestProblem} />
-            <button type="button" onClick={continueToPayment} className="w-full rounded-[1.2rem] bg-[#FF7A00] py-4 text-sm font-black uppercase text-black">
-              Continue
-            </button>
-          </div>
-        ) : (
-          <>
-        {needsForm && (
-          <GuestSummary fields={formFields} quantity={quantity} guests={guests} onEdit={() => setDetailsDone(false)} />
-        )}
-        {/* Input Fields Container */}
-        <div className="space-y-6 mb-10">
-          {/* Phone Input */}
-          <div className="space-y-2">
-            <label className="text-[10px] font-black uppercase tracking-widest text-gray-500 ml-1">
-              Phone Number
-            </label>
-            <div className="relative flex items-center">
-              <span className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400 text-lg font-bold z-10 pointer-events-none">
-                +251
-              </span>
-              <input
-                type="tel"
-                placeholder="9xx xxx xxxx"
-                value={phone.replace(/^\+251/, "")}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, "");
-                  setPhone(val ? `+251${val}` : "");
-                }}
-                className="w-full bg-white/[0.03] border border-white/10 focus:border-[#FF7A00] 
-                transition-all rounded-2xl pl-[68px] pr-5 py-4 outline-none font-bold text-lg tracking-tight"
-              />
-            </div>
-          </div>
-
-          {/* Quantity and Price Display */}
-          <div className="flex gap-4">
-            <div className="flex-1 space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-gray-500 ml-1">
-                Tickets
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={quantityStr}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  // allow empty string while typing, digits only
-                  if (val === "" || /^[0-9]+$/.test(val)) {
-                    // Free tickets are capped per person; show the cap
-                    // instead of a number that will be ignored.
-                    const shown =
-                      isFree && parseInt(val) > MAX_FREE_QUANTITY
-                        ? String(MAX_FREE_QUANTITY)
-                        : val;
-                    setQuantityStr(shown);
-                    setQuantity(Math.max(1, parseInt(shown) || 1));
-                  }
-                }}
-                onBlur={() => {
-                  // normalize on blur so it never stays blank
-                  const clamped = Math.max(1, parseInt(quantityStr) || 1);
-                  setQuantityStr(String(clamped));
-                  setQuantity(clamped);
-                }}
-                className="w-full bg-white/[0.03] border border-white/10 focus:border-[#FF7A00] 
-                rounded-2xl px-5 py-4 outline-none font-bold text-center no-spinner"
-              />
-            </div>
-            <div className="flex-[2] space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-gray-500 ml-1">
-                Price
-              </label>
-              <div className="w-full bg-white/[0.01] border border-white/5 rounded-2xl px-5 py-4 font-black italic text-gray-400">
-                {isFree
-                  ? "Free"
-                  : quantity > 1
-                    ? `${totalAmount.toLocaleString()} ETB`
-                    : `${amount} ETB`}
-                {quantity > 1 && (
-                  <span className="mt-1 block text-[11px] font-bold not-italic text-gray-500">
-                    <span className="mr-1.5 rounded-md bg-[#FF7A00] px-1.5 py-0.5 text-black">
-                      ×{quantity}
-                    </span>
-                    {isFree ? "tickets" : `${amount} ETB each`}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Referral code (optional) */}
-        <div className="space-y-2 mb-10 -mt-4">
-          <label className="text-[10px] font-black uppercase tracking-widest text-gray-500 ml-1">
-            Referral code (optional)
-          </label>
-          <input
-            type="text"
-            value={referralCode}
-            maxLength={20}
-            onChange={(e) =>
-              setReferralCode(e.target.value.replace(/[^A-Za-z0-9_-]/g, ""))
-            }
-            placeholder="e.g. ABEL25"
-            className="w-full bg-white/[0.03] border border-white/10 focus:border-[#FF7A00]
-            rounded-2xl px-5 py-3 outline-none font-bold tracking-widest uppercase"
-          />
-          {referralCheck.state === "valid" && (
-            <p className="text-[11px] font-bold text-green-400 ml-1">
-              Code applied: {referralCheck.name}
-            </p>
-          )}
-          {referralCheck.state === "invalid" && (
-            <p className="text-[11px] font-bold text-gray-500 ml-1">
-              We don't know this code. You can still buy without it.
-            </p>
-          )}
-        </div>
-
-        {!isFree && (
-          <>
-        {/* Payment Methods */}
-        <div className="space-y-3 mb-10 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
-          <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 ml-1">
-            Payment Options
-          </p>
-          <div className="flex flex-col gap-3">
-            {banks.length > 1 && (
-              <BankTabs banks={banks} value={bank} onChange={setChosenBank} />
-            )}
-            {shownMethods.length > 0 ? (
-              shownMethods.map((method, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => copyNumberToClipboard(method.accountNumber)}
-                  className="group relative rounded-2xl py-4 px-5 border border-[#FF7A00]/30 bg-[#FF7A00]/[0.06] cursor-pointer hover:bg-[#FF7A00]/[0.12] transition-all flex-shrink-0"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-1">
-                      <p className="text-[9px] font-black uppercase tracking-[0.3em] text-[#FF7A00]">
-                        {method.provider} {method.provider === "CBE" ? "Account" : "Number"}
-                      </p>
-                      <p className="text-xl font-black tracking-wider text-white font-mono">
-                        {method.accountNumber}
-                      </p>
-
-                      <p className="text-xl font-black tracking-wider text-white font-mono">
-                        {method.provider === "CBE"
-                          ? method.receiverName
-                          : method.receiverName?.split(" ")[0]}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
-                      <Copy size={16} className="text-[#FF7A00]" />
-                      <span className="text-[7px] font-black uppercase tracking-wider text-gray-500">
-                        Tap to copy
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="py-4 text-center">
-                <p className="text-sm font-bold text-gray-500 italic">
-                  The organizer hasn't set up any payment methods yet.
-                </p>
-              </div>
-            )}
-          </div>
-          <p className="text-[10px] text-gray-600 text-center mt-2">
-            Send{" "}
-            <span className="text-[#FF7A00] font-bold">
-              {totalAmount.toLocaleString()} ETB
-            </span>{" "}
-            to one of the accounts above, then verify your receipt
-          </p>
-        </div>
-
-          </>
-        )}
-
-        {/* Final Execution Button */}
-        <div className="space-y-4">
-          <button
-            onClick={handleConfirmAndPay}
-            disabled={isLoading}
-            className="group w-full py-5 bg-[#FF7A00] text-black font-black uppercase italic text-sm 
-            rounded-[1.2rem] flex items-center justify-center gap-3 hover:bg-white transition-all 
-            shadow-[0_10px_30px_rgba(255,122,0,0.15)] active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 size={18} className="animate-spin" />
-                <span>Processing...</span>
-              </>
-            ) : (
-              <>
-                {isFree
-                  ? "GET FREE TICKET"
-                  : `CONFIRM & PAY ${totalAmount.toLocaleString()} ETB`}
-                <ChevronRight
-                  size={18}
-                  className="group-hover:translate-x-1 transition-transform"
-                />
-              </>
-            )}
-          </button>
-        </div>
-          </>
-        )}
-      </div>
-    </div>,
-    document.body,
-  );
-}
 export const MenuBar = ({ icon, header, path, onClick }) => {
   const location = useLocation();
   const isActive = path
@@ -740,33 +284,33 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
     userProfile?.user?.fullName ||
     user?.fullName ||
     user?.name ||
-    "Verified user";
+    tx("Verified user");
   const email = userProfile?.user?.userId?.email || user?.email || "";
 
   const allItems = [
     {
       icon: <CircleUser size={18} />,
-      label: "My profile",
+      label: tx("My profile"),
       path: "/account",
     },
     {
       icon: <Ticket size={18} />,
-      label: "My tickets",
+      label: tx("My tickets"),
       path: "/tickets_home",
     },
     {
       icon: <Heart size={18} />,
-      label: "Wishlist",
+      label: tx("Wishlist"),
       path: "/account/favorites",
     },
     {
       icon: <MapPin size={18} />,
-      label: "Venues",
+      label: tx("Venues"),
       path: "/venues",
     },
     {
       icon: <Search size={18} />,
-      label: "Explore",
+      label: tx("Explore"),
       path: "/event",
     },
   ];
@@ -775,17 +319,17 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
   const guestNavItems = [
     {
       icon: <Search size={18} />,
-      label: "Explore",
+      label: tx("Explore"),
       path: "/event",
     },
     {
       icon: <MapPin size={18} />,
-      label: "Venues",
+      label: tx("Venues"),
       path: "/venues",
     },
     {
       icon: <User size={18} />,
-      label: "Artists",
+      label: tx("Artists"),
       path: "/artists",
     },
   ];
@@ -794,7 +338,7 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
     ? guestNavItems
     : minimal
       ? allItems.filter((item) =>
-          ["My tickets", "Wishlist"].includes(item.label),
+          [tx("My tickets"), tx("Wishlist")].includes(item.label),
         )
       : allItems;
 
@@ -836,13 +380,13 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
         >
           <img src="/P_logo.png" alt="" className="h-7 w-7 object-contain" />
           <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-white/80">
-            Menu
+            {tx("Menu")}
           </span>
         </Link>
 
         <button
           onClick={() => setIsOpen(false)}
-          aria-label="Close menu"
+          aria-label={tx("Close menu")}
           className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-gray-400 transition hover:rotate-90 hover:border-white/20 hover:text-white active:scale-90"
         >
           <X size={16} />
@@ -851,7 +395,7 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
 
       {minimal ? (
         <p className="px-6 pt-5 text-[9px] font-bold uppercase tracking-[0.34em] text-gray-600">
-          Quick access
+          {tx("Quick access")}
         </p>
       ) : user ? (
         <>
@@ -903,7 +447,7 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
                 {ticketCount}
               </p>
               <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.18em] text-gray-500">
-                Tickets
+                {tx("Tickets")}
               </p>
             </Link>
 
@@ -917,7 +461,7 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
                 {savedCount}
               </p>
               <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.18em] text-gray-500">
-                Saved
+                {tx("Saved")}
               </p>
             </Link>
           </div>
@@ -926,17 +470,17 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
         <div className="relative z-10 mt-6 px-5">
           <div className="rounded-[1.6rem] border border-white/[0.07] bg-gradient-to-br from-[#FF7A00]/15 to-transparent p-5">
             <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-[#FF7A00]">
-              Welcome
+              {tx("Welcome")}
             </p>
             <p className="mt-2 text-base font-semibold leading-snug text-white">
-              Sign in to save events and collect tickets.
+              {tx("Sign in to save events and collect tickets.")}
             </p>
             <Link
               to="/login"
               onClick={() => setIsOpen(false)}
               className="mt-4 flex h-11 w-full items-center justify-center rounded-xl bg-[#FF7A00] text-[10px] font-bold uppercase tracking-[0.2em] text-black transition hover:bg-white"
             >
-              Sign in
+              {tx("Sign in")}
             </Link>
           </div>
         </div>
@@ -950,7 +494,7 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
         className="relative z-10 mt-4 flex-1 overflow-y-auto px-4 pb-2"
       >
         <p className="px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.3em] text-gray-600">
-          {user ? "Your account" : "Explore Paysso"}
+          {user ? tx("Your account") : tx("Explore Paysso")}
         </p>
 
         {menuItems.map((item) => {
@@ -1001,10 +545,10 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500/10 transition group-hover:bg-red-500/20">
                   <LogOut size={16} />
                 </span>
-                <span className="text-[13px] font-semibold">Sign out</span>
+                <span className="text-[13px] font-semibold">{tx("Sign out")}</span>
               </button>
               <p className="mt-2 text-center text-[9px] uppercase tracking-[0.28em] text-gray-700">
-                Paysso · Addis Ababa
+                {tx("Paysso · Addis Ababa")}
               </p>
             </>
           ) : (
@@ -1014,14 +558,14 @@ export const AccountSideMenu = ({ setIsOpen, minimal = false }) => {
                 onClick={() => setIsOpen(false)}
                 className="block h-11 w-full rounded-xl bg-[#FF7A00] text-center text-[10px] font-bold uppercase leading-[2.75rem] tracking-[0.2em] text-black transition hover:bg-white"
               >
-                Sign in
+                {tx("Sign in")}
               </Link>
               <Link
                 to="/sign_up"
                 onClick={() => setIsOpen(false)}
                 className="block h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] text-center text-[10px] font-bold uppercase leading-[2.75rem] tracking-[0.2em] text-white transition hover:bg-white/10"
               >
-                Create account
+                {tx("Create account")}
               </Link>
             </div>
           )}
@@ -1217,7 +761,7 @@ export const EditMenuBar = () => {
       />
       {/*DATE */}
       <EditMenu
-        header={"Date"}
+        header={tx("Date")}
         options={LocationOptions}
         placeholder={"All dates"}
       />
@@ -1267,7 +811,7 @@ export const NotificationSidebar = ({ setIsOpen }) => {
         <div className="flex items-center gap-3">
           <Bell className="text-[#FF7A00]" size={20} strokeWidth={3} />
           <h2 className="text-xl font-black uppercase italic tracking-tighter">
-            Updates
+            {tx("Updates")}
           </h2>
           <span className="bg-[#FF7A00] text-black text-[10px] font-black px-2 py-0.5 rounded-full">
             {notifications?.length}
@@ -1338,7 +882,7 @@ export const NotificationSidebar = ({ setIsOpen }) => {
               <Bell className="text-gray-800" size={32} />
             </div>
             <p className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-700">
-              No new alerts
+              {tx("No new alerts")}
             </p>
           </div>
         )}
@@ -1347,7 +891,7 @@ export const NotificationSidebar = ({ setIsOpen }) => {
       {/* Footer Action */}
       <div className="p-6 border-t border-white/[0.04] bg-[#0D0F11]">
         <button className="w-full py-4 bg-white/[0.03] border border-white/[0.08] rounded-xl text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 hover:text-white hover:bg-white/10 transition-all">
-          Mark all as read
+          {tx("Mark all as read")}
         </button>
       </div>
     </div>

@@ -8,6 +8,7 @@ import {
   useReferrals,
   useToggleReferral,
 } from "./api/referrals.api";
+import { eventPath } from "@/lib/eventLink";
 
 const money = (n) => `${Number(n || 0).toLocaleString()} Birr`;
 const suggest = (name) => {
@@ -16,7 +17,7 @@ const suggest = (name) => {
 };
 const linkFor = (referral) =>
   referral.event
-    ? `${window.location.origin}/events/${referral.event._id}?ref=${referral.code}`
+    ? `${window.location.origin}${eventPath(referral.event)}?ref=${referral.code}`
     : `${window.location.origin}/?ref=${referral.code}`;
 
 const copyLink = async (referral) => {

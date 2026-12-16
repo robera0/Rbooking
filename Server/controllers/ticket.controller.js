@@ -42,6 +42,7 @@ import {
 import { recordAudit } from "../service/audit.service.js";
 import { AddonOrder } from "../models/addonOrder.model.js";
 import { resolveReferral } from "../service/referral.service.js";
+import { ticketScanDetails } from "../service/scanDetails.service.js";
 import { formIsOn, readAnswers } from "../utils/registrationForm.js";
 import {
   releaseSeats,
@@ -850,9 +851,11 @@ export const scanTicket = catchAsync(async (req, res, next) => {
         .json({ success: false, message: "Ticket not found" });
     }
     if (result === "used") {
-      return res
-        .status(409)
-        .json({ success: false, message: "Ticket already scanned" });
+      return res.status(409).json({
+        success: false,
+        message: "Ticket already scanned",
+        scan: await ticketScanDetails(order, 1),
+      });
     }
     if (result !== "ok") {
       return res.status(403).json({
@@ -860,9 +863,11 @@ export const scanTicket = catchAsync(async (req, res, next) => {
         message: `Ticket cannot be checked in (status: ${order.status}, verified: ${order.isVerified})`,
       });
     }
+    const seatDetails = await ticketScanDetails(order, 1);
     await order.populate({ path: "ticketId", select: "name" });
     return res.status(200).json({
       success: true,
+      scan: seatDetails,
       message: `Admit 1 person (${order.seatCheckIns.length} of ${order.quantity} in)`,
       userTicket: { ...order.toObject(), quantity: 1 },
     });
@@ -899,6 +904,7 @@ export const scanTicket = catchAsync(async (req, res, next) => {
           email: invitation.email,
           phone: invitation.phone,
           checkedInAt: invitation.checkedInAt,
+          eventName: result.eventName,
         },
       });
     }
@@ -942,6 +948,7 @@ export const scanTicket = catchAsync(async (req, res, next) => {
       return res.status(409).json({
         success: false,
         message: "Ticket already scanned",
+        scan: await ticketScanDetails(existing),
         scannedAt: existing.checked.checkedInAt,
         scannedBy: existing.checked.checkedInBy,
       });
@@ -953,15 +960,17 @@ export const scanTicket = catchAsync(async (req, res, next) => {
   }
   // Some of the group may already be inside on their own seat QRs.
   const admit = userTicket.quantity - (userTicket.seatCheckIns?.length ?? 0);
+  const scan = await ticketScanDetails(userTicket, admit);
   // The usual answer is unchanged; only a partly-entered group says more.
   if (admit === userTicket.quantity) {
     return res
       .status(200)
-      .json({ success: true, message: "Checked in", userTicket });
+      .json({ success: true, message: "Checked in", userTicket, scan });
   }
   return res.status(200).json({
     success: true,
     message: `Admit ${admit} only (the others are already in)`,
+    scan,
     userTicket: { ...userTicket.toObject(), quantity: admit },
   });
 });

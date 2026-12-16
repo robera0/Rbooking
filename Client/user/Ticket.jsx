@@ -17,24 +17,25 @@ import {
 } from "./components/EventTile";
 import toast from "react-hot-toast";
 import { isPostponed } from "@/lib/postponed";
+import { tx } from "@/i18n";
 
 const STATUS_STYLES = {
   paid: {
-    label: "Paid",
+    label: tx("Paid"),
     className: "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
   },
   pending: {
-    label: "Pending",
+    label: tx("Pending"),
     className: "border-orange-500/25 bg-orange-500/10 text-orange-400",
   },
   cancelled: {
-    label: "Cancelled",
+    label: tx("Cancelled"),
     className: "border-red-500/25 bg-red-500/10 text-red-400",
   },
 };
 
 const FALLBACK_STATUS = {
-  label: "Upcoming",
+  label: tx("Upcoming"),
   className: "border-white/10 bg-white/[0.04] text-gray-400",
 };
 
@@ -61,7 +62,7 @@ const CountdownTimer = ({ expiresAt }) => {
   if (remaining.total <= 0) {
     return (
       <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-red-400">
-        Expired
+        {tx("Expired")}
       </span>
     );
   }
@@ -135,9 +136,9 @@ const readClubReservation = () => {
 const ClubRsvpCard = ({ reservation, index, onOpen }) => {
   const band = reservation.theme?.bandGradient ?? DEFAULT_RSVP_BAND;
   const rows = [
-    ["Seat type", reservation.pass],
-    ["Table", reservation.table],
-    ["Total", reservation.total],
+    [tx("Seat type"), reservation.pass],
+    [tx("Table"), reservation.table],
+    [tx("Total"), reservation.total],
   ].filter(([, value]) => value != null && value !== "");
 
   return (
@@ -151,7 +152,7 @@ const ClubRsvpCard = ({ reservation, index, onOpen }) => {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-black/60">
-              Paysso · Club RSVP
+              {tx("Paysso · Club RSVP")}
             </p>
             <h2 className="mt-1 line-clamp-2 text-[15px] font-semibold leading-tight text-black">
               {reservation.club}
@@ -161,7 +162,7 @@ const ClubRsvpCard = ({ reservation, index, onOpen }) => {
             </p>
           </div>
           <span className="shrink-0 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-black">
-            Paid
+            {tx("Paid")}
           </span>
         </div>
       </div>
@@ -187,7 +188,7 @@ const ClubRsvpCard = ({ reservation, index, onOpen }) => {
           onClick={onOpen}
           className="inline-flex items-center gap-2 rounded-full bg-[#FF7A00] px-5 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-black transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121417]"
         >
-          View RSVP
+          {tx("View RSVP")}
           <MoveRight size={13} />
         </button>
       </div>
@@ -281,17 +282,20 @@ const TicketHome = () => {
         {/* ── Header ─────────────────────────────────────────────────── */}
         <header className="pt-10 sm:pt-14">
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#FF7A00]">
-            Your collection
+            {tx("Your collection")}
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Tickets
+            {tx("Tickets")}
           </h1>
           <p className="mt-3 text-sm text-gray-400">
             {combinedTickets.length === 0
-              ? "No tickets purchased yet"
-              : `${combinedTickets.length} ticket${
-                  combinedTickets.length === 1 ? "" : "s"
-                } ready when you are`}
+              ? tx("No tickets purchased yet")
+              : tx(
+                  combinedTickets.length === 1
+                    ? "{count} ticket ready when you are"
+                    : "{count} tickets ready when you are",
+                  { count: combinedTickets.length },
+                )}
           </p>
         </header>
 
@@ -299,25 +303,25 @@ const TicketHome = () => {
         {combinedTickets.length > 0 && (
           <div className="mt-8 flex gap-2 overflow-x-auto pb-1">
             <FilterPill
-              label="All"
+              label={tx("All")}
               active={filter === "all"}
               count={counts.all}
               onClick={() => setFilter("all")}
             />
             <FilterPill
-              label="Paid"
+              label={tx("Paid")}
               active={filter === "paid"}
               count={counts.paid}
               onClick={() => setFilter("paid")}
             />
             <FilterPill
-              label="Pending"
+              label={tx("Pending")}
               active={filter === "pending"}
               count={counts.pending}
               onClick={() => setFilter("pending")}
             />
             <FilterPill
-              label="Cancelled"
+              label={tx("Cancelled")}
               active={filter === "cancelled"}
               count={counts.cancelled}
               onClick={() => setFilter("cancelled")}
@@ -345,17 +349,17 @@ const TicketHome = () => {
               <TicketIcon size={26} className="text-gray-700" />
             </div>
             <h2 className="text-2xl font-semibold tracking-tight">
-              No tickets yet
+              {tx("No tickets yet")}
             </h2>
             <p className="mt-2 max-w-sm text-sm text-gray-500">
-              Tickets you buy will appear here, scannable at the door.
+              {tx("Tickets you buy will appear here, scannable at the door.")}
             </p>
             <button
               type="button"
               onClick={() => navigate("/event")}
               className="mt-8 rounded-full bg-[#FF7A00] px-7 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-black transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] focus-visible:ring-offset-4 focus-visible:ring-offset-[#121417]"
             >
-              Find events
+              {tx("Find events")}
             </button>
           </motion.div>
         )}
@@ -363,7 +367,7 @@ const TicketHome = () => {
         {/* ── Filtered empty ─────────────────────────────────────────── */}
         {!ticketLoading && combinedTickets.length > 0 && filtered.length === 0 && (
           <p className="mt-16 text-center text-sm text-gray-500">
-            No tickets match this filter.
+            {tx("No tickets match this filter.")}
           </p>
         )}
 
@@ -441,14 +445,14 @@ const TicketHome = () => {
                           {eventDateLabel(event)}
                         </p>
                         <h2 className="mt-1 line-clamp-2 text-[15px] font-semibold leading-tight text-white">
-                          {event?.name || "Event"}
+                          {event?.name || tx("Event")}
                         </h2>
                         <p className="mt-1 line-clamp-1 text-[11px] text-gray-400">
                           {eventVenueLabel(event)}
                         </p>
                         {isPostponed(event) && (
                           <p className="mt-1 text-[11px] font-semibold text-yellow-400">
-                            Postponed · your ticket is still valid
+                            {tx("Postponed · your ticket is still valid")}
                           </p>
                         )}
                       </div>
@@ -462,10 +466,10 @@ const TicketHome = () => {
                     <div className="mt-4 flex items-end justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-gray-500">
-                          Ticket
+                          {tx("Ticket")}
                         </p>
                         <p className="truncate text-[12px] font-semibold text-gray-100">
-                          {tier?.name || tier?.type || "General admission"}
+                          {tier?.name || tier?.type || tx("General admission")}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
@@ -479,13 +483,13 @@ const TicketHome = () => {
                         )}
                         <p className="text-lg font-bold text-white">
                           {isFreeTicket
-                            ? "Free"
+                            ? tx("Free")
                             : ticket?.quantity > 1
                               ? Number(ticket.totalAmount ?? 0).toLocaleString()
                               : price}
                           {!isFreeTicket && (
                             <span className="ml-1 text-[10px] font-medium text-gray-400">
-                              {currency}
+                              {tx(currency)}
                             </span>
                           )}
                         </p>
@@ -525,10 +529,10 @@ const TicketHome = () => {
                       }`}
                     >
                       {isExpired
-                        ? "Expired"
+                        ? tx("Expired")
                         : needsVerification
-                          ? "Verify ticket"
-                          : "View ticket"}
+                          ? tx("Verify ticket")
+                          : tx("View ticket")}
                     </button>
                   </div>
                 </motion.article>

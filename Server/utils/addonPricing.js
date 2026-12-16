@@ -1,48 +1,67 @@
 import AppError from "../errors/AppError.js";
 
-export const QUANTITY_LIMITS = {
-  wristband: { min: 1, max: 10000 },
-  gate_staff: { min: 1, max: 100 },
-};
+import {
+  MAX_LINES_PER_ORDER,
+  priceLine,
+  resolvePackages,
+  packageForLegacyType,
+  round2,
+} from "./addonPackages.js";
+import { parsePackages } from "./addonPackageSchema.js";
 
-const SETTING_KEY = { wristband: "wristband", gate_staff: "gateStaff" };
-const PRICE_FIELD = { wristband: "pricePerUnit", gate_staff: "pricePerPerson" };
+const LABELS = { wristband: "wristbands", gate_staff: "gate staff" };
 
-const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
-
-export function unitPriceFor(type, addons) {
-  return Number(addons?.[SETTING_KEY[type]]?.[PRICE_FIELD[type]]) || 0;
+// The package a requested line means. Pages loaded before packages existed
+// still send {type, quantity}.
+function packageFor(raw, packages) {
+  if (raw?.packageId !== undefined) {
+    const found = packages.find((p) => p.id === raw.packageId);
+    if (!found || !found.enabled) {
+      throw new AppError("That package is no longer available. Reload the page.", 400);
+    }
+    return found;
+  }
+  const legacy = packageForLegacyType(raw?.type, packages);
+  if (!legacy) {
+    const label = LABELS[raw?.type] || "that extra";
+    throw new AppError(`Ordering ${label} is not available right now. Reload the page.`, 400);
+  }
+  return legacy;
 }
 
-export function isTypeEnabled(type, addons) {
-  return Boolean(addons?.[SETTING_KEY[type]]?.enabled);
-}
-
-// Builds priced order lines from the client's {type, quantity} list. Prices
-// always come from the platform settings, never from the request.
+// Builds priced order lines from the client's {packageId, quantity} list.
+// Prices always come from the platform settings, never from the request.
 export function priceItems(rawItems, addons) {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw new AppError("Choose at least one extra to order.", 400);
   }
+  if (rawItems.length > MAX_LINES_PER_ORDER) {
+    throw new AppError(`An order can have at most ${MAX_LINES_PER_ORDER} lines.`, 400);
+  }
+  const packages = resolvePackages(addons);
   const seen = new Set();
   const items = rawItems.map((raw) => {
-    const type = raw?.type;
-    const limits = QUANTITY_LIMITS[type];
-    if (!limits) throw new AppError(`Unknown extra "${type}".`, 400);
-    if (seen.has(type)) throw new AppError(`Extra "${type}" is listed twice.`, 400);
-    seen.add(type);
-    if (!isTypeEnabled(type, addons)) {
-      throw new AppError(`"${type}" is not available right now.`, 400);
-    }
-    const quantity = raw.quantity;
-    if (!Number.isInteger(quantity) || quantity < limits.min || quantity > limits.max) {
+    const pkg = packageFor(raw, packages);
+    if (seen.has(pkg.id)) throw new AppError(`"${pkg.name}" is listed twice.`, 400);
+    seen.add(pkg.id);
+    const { quantity } = raw;
+    if (!Number.isInteger(quantity) || quantity < pkg.minQuantity || quantity > pkg.maxQuantity) {
       throw new AppError(
-        `Quantity for "${type}" must be a whole number from ${limits.min} to ${limits.max}.`,
+        `Quantity for "${pkg.name}" must be a whole number from ${pkg.minQuantity} to ${pkg.maxQuantity}.`,
         400,
       );
     }
-    const unitPrice = unitPriceFor(type, addons);
-    return { type, quantity, unitPrice, subtotal: round2(unitPrice * quantity) };
+    const { units, unitPrice, subtotal } = priceLine(pkg, quantity);
+    return {
+      type: pkg.kind,
+      packageId: pkg.id,
+      packageName: pkg.name,
+      pricingMode: pkg.pricing.mode,
+      quantity,
+      units,
+      unitPrice,
+      subtotal,
+    };
   });
   const totalAmount = round2(items.reduce((sum, i) => sum + i.subtotal, 0));
   return { items, totalAmount };
@@ -81,6 +100,7 @@ export function parseAddonSettings(body = {}) {
   };
   setGroup("wristband", "wristband.enabled", "pricePerUnit", "Wristband price");
   setGroup("gateStaff", "gateStaff.enabled", "pricePerPerson", "Gate staff price");
+  if (body?.packages !== undefined) patch.packages = parsePackages(body.packages);
 
   if (body?.payment !== undefined) {
     const p = body.payment;

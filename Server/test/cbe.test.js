@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cbeLink, cleanCbeReference } from "../utils/cbeReceipt.js";
-import verifyCbeReceipt from "../service/verifyCbe.service.js";
+import verifyCbeReceipt, { isCbeEnabled } from "../service/verifyCbe.service.js";
 import { receiverAccountMatches, resolveReceiver } from "../service/receiver.service.js";
 
 test("finds a CBE link in pasted text and rejects look-alikes", () => {
@@ -17,36 +17,94 @@ test("accepts a receipt ID or FT reference, not ordinary words", () => {
   assert.equal(cleanCbeReference(""), null);
 });
 
+// Odit answers { ok, receipt } for every bank.
 const answer = (data, status = 200) => ({
   post: async (url, body, options) => {
     answer.last = { url, body, options };
     return { status, data };
   },
 });
-const item = { verified: true, amount: 1000, receiverName: "Selam Tadesse", receiverAccount: "1****7441", receiptNumber: "R1", timestamp: "2026-12-04T08:00:00Z" };
+const failing = (status, data) => ({
+  post: async () => {
+    throw Object.assign(new Error("boom"), { response: { status, data } });
+  },
+});
+const mobile = {
+  source: "mb-json", receiverName: "Selam Tadesse", receiverAccount: "1********7441",
+  transferredAmount: 1000, totalAmount: 1000.61, reference: "FT26336ABCDE",
+  paymentDate: "2026-12-04T08:00:00Z", payerName: "Abel", status: "COMPLETED", statusDesc: "SUCCESS",
+};
+const ok = (receipt = mobile) => answer({ ok: true, providerKey: "cbe", receipt });
+const check = (reference, http, extra) => verifyCbeReceipt(reference, { apiKey: "k", http, ...extra });
+const LINK = "https://mbreciept.cbe.com.et/abc123XYZabc123XYZ";
 
-test("maps a verified answer to the shared receipt shape", async () => {
-  const out = await verifyCbeReceipt("fHCxy3xample", { apiKey: "k", http: answer({ success: true, data: [item] }) });
-  assert.deepEqual(
-    [out.receipt.transactionStatus, out.receipt.creditedPartyName, out.receipt.settledAmount, out.receipt.receiptNo],
-    ["Completed", "Selam Tadesse", 1000, "R1"],
-  );
-  assert.equal(answer.last.options.headers["x-api-key"], "k");
-  assert.deepEqual(answer.last.body, { bank: "cbe", reference: "fHCxy3xample" });
+test("a CBE link goes to Odit and comes back in the shared receipt shape", async () => {
+  const { receipt } = await check(LINK, ok());
+  assert.equal(answer.last.url, "/verify");
+  assert.equal(answer.last.body.url, LINK);
+  assert.deepEqual(receipt, {
+    transactionStatus: "Completed",
+    creditedPartyName: "Selam Tadesse",
+    receiverAccount: "1********7441",
+    // What reached the organizer, not the total with bank fees.
+    settledAmount: 1000,
+    receiptNo: "FT26336ABCDE",
+    paymentDate: "2026-12-04T08:00:00Z",
+    payerName: "Abel",
+  });
 });
 
-test("sends the account suffix only for FT references", async () => {
-  await verifyCbeReceipt("FT26336ABCDE", { apiKey: "k", accountNumber: "1000123457441", http: answer({ success: true, data: [item] }) });
-  assert.equal(answer.last.body.accountSuffix, "23457441");
+test("an FT reference is turned into a link using the organizer's account", async () => {
+  await check("ft26336abcde", ok(), { accountNumber: "1000123457441" });
+  assert.equal(answer.last.body.url, "https://apps.cbe.com.et:100/?id=FT26336ABCDE23457441");
 });
 
-test("unverified, pending, missing key and outages never look like success", async () => {
-  const unverified = await verifyCbeReceipt("x1abcdefghij", { apiKey: "k", http: answer({ success: true, data: [{ ...item, verified: false }] }) });
-  assert.notEqual(unverified.receipt.transactionStatus, "Completed");
-  assert.ok((await verifyCbeReceipt("x1abcdefghij", { apiKey: "k", http: answer({}, 202) })).error);
-  assert.ok((await verifyCbeReceipt("x1abcdefghij", { apiKey: "", http: answer({}) })).error);
-  const down = { post: async () => { throw Object.assign(new Error("boom"), { response: { status: 500 } }); } };
-  assert.match((await verifyCbeReceipt("x1abcdefghij", { apiKey: "k", http: down })).error, /not available/);
+test("an FT reference without an account asks for the link instead", async () => {
+  assert.match((await check("FT26336ABCDE", ok())).error, /link/i);
+});
+
+test("a receipt ID is turned into a link", async () => {
+  await check("fHCxy3xampleRcpt1", ok());
+  assert.equal(answer.last.body.url, "https://mbreciept.cbe.com.et/fHCxy3xampleRcpt1");
+});
+
+test("PDF receipt dates (month first, Addis time) become standard times", async () => {
+  const at = async (paymentDate) => (await check(LINK, ok({ ...mobile, source: "cbe-pdf", paymentDate }))).receipt.paymentDate;
+  assert.equal(await at("12/11/2026, 3:05:09 PM"), "2026-12-11T15:05:09+03:00");
+  assert.equal(await at("1/2/2026, 12:00:00 AM"), "2026-01-02T00:00:00+03:00");
+  assert.equal(await at("1/2/2026, 12:30:00 PM"), "2026-01-02T12:30:00+03:00");
+  assert.equal(await at("1/2/2026, 00:00:00 AM"), "2026-01-02T00:00:00+03:00");
+  assert.equal(await at("something else"), "something else");
+});
+
+test("a failed transfer is never accepted", async () => {
+  for (const bad of [{ status: "FAILED" }, { statusDesc: "FAILURE" }]) {
+    const { receipt } = await check(LINK, ok({ ...mobile, ...bad }));
+    assert.notEqual(receipt.transactionStatus, "Completed");
+  }
+  const refused = failing(502, { ok: false, error: "the bank marks this transfer failed", receipt: mobile });
+  assert.match((await check(LINK, refused)).error, /failed/i);
+  assert.ok((await check(LINK, answer({ ok: false, error: "nope", receipt: mobile }))).error);
+});
+
+test("bad receipts, slow banks and outages each say what happened", async () => {
+  assert.match((await check(LINK, failing(502, { ok: false, error: "not found" }))).error, /check the link/i);
+  assert.match((await check(LINK, failing(400, { ok: false, error: "URL not supported" }))).error, /check the link/i);
+  assert.match((await check(LINK, failing(400, { ok: false, error: "gave up waiting 30s for a slot" }))).error, /not available/i);
+  assert.match((await check(LINK, failing(401, {}))).error, /not available/i);
+  assert.match((await check(LINK, failing(429, {}))).error, /not available/i);
+  assert.match((await check(LINK, answer({ processingStatus: "queued" }, 202))).error, /still checking/i);
+  assert.ok((await verifyCbeReceipt(LINK, { apiKey: "", http: ok() })).error);
+});
+
+test("CBE is on with the Odit key, and can be switched off", () => {
+  const before = process.env.CBE_PAYMENTS;
+  delete process.env.CBE_PAYMENTS;
+  assert.equal(isCbeEnabled(), true);
+  process.env.CBE_PAYMENTS = "off";
+  assert.equal(isCbeEnabled(), false);
+  if (before === undefined) delete process.env.CBE_PAYMENTS;
+  else process.env.CBE_PAYMENTS = before;
 });
 
 test("the masked receiving account must match the organizer's", () => {

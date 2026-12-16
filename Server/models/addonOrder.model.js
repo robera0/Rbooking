@@ -12,6 +12,14 @@ export const ADDON_STATUSES = [
 const itemSchema = new mongoose.Schema(
   {
     type: { type: String, enum: ADDON_TYPES, required: true },
+    // Copied from the package when ordered, so later edits and deletions do
+    // not change past orders. Absent on orders made before packages.
+    packageId: { type: String },
+    packageName: { type: String },
+    pricingMode: { type: String, enum: ["per_unit", "bundle"] },
+    // Wristbands or people delivered (a pack counts all it contains).
+    units: { type: Number, min: 1 },
+    // Units, or packs for pack pricing.
     quantity: { type: Number, required: true, min: 1 },
     unitPrice: { type: Number, required: true, min: 0 },
     subtotal: { type: Number, required: true, min: 0 },

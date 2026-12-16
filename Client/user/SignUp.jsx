@@ -14,6 +14,7 @@ import toast from "react-hot-toast";
 import { useService } from "@/Context/ServiceContext";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import api from "../src/Context/api/api.config";
+import { tx } from "@/i18n";
 
 const SignUp = () => {
   const navigate = useNavigate();
@@ -53,7 +54,7 @@ const SignUp = () => {
       return res.data;
     },
     onSuccess: () => {
-      toast.success("Account created successfully!");
+      toast.success(tx("Account created successfully!"));
       setFormData({
         fullname: "",
         email: "",
@@ -72,15 +73,15 @@ const SignUp = () => {
     e.preventDefault();
 
     if (!formData.fullname || !formData.email || !formData.password) {
-      return toast.error("Please fill in all required fields");
+      return toast.error(tx("Please fill in all required fields"));
     }
 
     if (formData.password !== formData.confirmPassword) {
-      return toast.error("Passwords do not match");
+      return toast.error(tx("Passwords do not match"));
     }
 
     if (formData.password.length < 8) {
-      return toast.error("Password must be at least 8 characters");
+      return toast.error(tx("Password must be at least 8 characters"));
     }
 
     registerUserMutation.mutate({
@@ -96,9 +97,9 @@ const SignUp = () => {
     return (
       <div className="w-full flex flex-col items-center pt-8 px-6">
         <div className="text-white w-full flex flex-col items-center justify-center mb-10">
-          <h1 className="text-2xl font-semibold mb-2">Join Paysso</h1>
+          <h1 className="text-2xl font-semibold mb-2">{tx("Join Paysso")}</h1>
           <p className="text-[#808080] text-center text-sm">
-            How would you like to use our platform?
+            {tx("How would you like to use our platform?")}
           </p>
         </div>
 
@@ -111,9 +112,9 @@ const SignUp = () => {
               <User className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-white font-semibold text-lg">As a User</h2>
+              <h2 className="text-white font-semibold text-lg">{tx("As a User")}</h2>
               <p className="text-[#808080] text-sm mt-1">
-                Discover and book tickets for amazing events.
+                {tx("Discover and book tickets for amazing events.")}
               </p>
             </div>
           </button>
@@ -126,9 +127,9 @@ const SignUp = () => {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-white font-semibold text-lg">As an Organizer</h2>
+              <h2 className="text-white font-semibold text-lg">{tx("As an Organizer")}</h2>
               <p className="text-[#808080] text-sm mt-1">
-                Create and manage your own events and tickets.
+                {tx("Create and manage your own events and tickets.")}
               </p>
             </div>
           </button>
@@ -143,10 +144,10 @@ const SignUp = () => {
             </div>
             <div>
               <h2 className="text-white font-semibold text-lg">
-                As Club Owner
+                {tx("As Club Owner")}
               </h2>
               <p className="text-[#808080] text-sm mt-1">
-                Create and manage your own events and tickets.
+                {tx("Create and manage your own events and tickets.")}
               </p>
             </div>
           </button>
@@ -154,12 +155,12 @@ const SignUp = () => {
 
         <div className="mt-8">
           <p className="text-[#808080] text-sm">
-            Already have an account?{" "}
+            {tx("Already have an account?")}{" "}
             <button
               onClick={() => navigate("/login")}
               className="text-[#FF8D28] font-semibold cursor-pointer hover:underline"
             >
-              Login
+              {tx("Login")}
             </button>
           </p>
         </div>
@@ -174,20 +175,20 @@ const SignUp = () => {
         <button
           onClick={() => setRoleSelection(null)}
           className="absolute left-6 top-8 text-gray-400 hover:text-white transition-colors"
-          title="Back to selection"
-          aria-label="Back to selection"
+          title={tx("Back to selection")}
+          aria-label={tx("Back to selection")}
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h1 className="text-2xl font-semibold">User Sign Up</h1>
+        <h1 className="text-2xl font-semibold">{tx("User Sign Up")}</h1>
         <p className="text-[#808080] mt-1 text-sm">
-          Already have an account ?{" "}
+          {tx("Already have an account ?")}{" "}
           <span>
             <button
               onClick={() => navigate("/login")}
               className="text-[#FF8D28] font-semibold cursor-pointer"
             >
-              Login
+              {tx("Login")}
             </button>
           </span>
         </p>
@@ -204,7 +205,7 @@ const SignUp = () => {
             value={formData.fullname}
             onChange={handleChange}
             className="placeholder-[#808080] placeholder:text-sm text-white w-full bg-[#323232] pl-12 h-12 rounded-xl outline-none border border-transparent focus:border-[#FF7800]"
-            placeholder="Enter your full name"
+            placeholder={tx("Enter your full name")}
             type="text"
             required
           />
@@ -220,7 +221,7 @@ const SignUp = () => {
             value={formData.email}
             onChange={handleChange}
             className="placeholder-[#808080] placeholder:text-sm text-white w-full bg-[#323232] pl-12 h-12 rounded-xl outline-none border border-transparent focus:border-[#FF7800]"
-            placeholder="Enter your email"
+            placeholder={tx("Enter your email")}
             type="email"
             required
           />
@@ -236,7 +237,7 @@ const SignUp = () => {
             value={formData.password}
             onChange={handleChange}
             className="placeholder-[#808080] placeholder:text-sm text-white w-full bg-[#323232] pl-12 pr-12 h-12 rounded-xl outline-none border border-transparent focus:border-[#FF7800]"
-            placeholder="Enter your password"
+            placeholder={tx("Enter your password")}
             type={showPassword ? "text" : "password"}
             required
           />
@@ -263,7 +264,7 @@ const SignUp = () => {
             value={formData.confirmPassword}
             onChange={handleChange}
             className="placeholder-[#808080] placeholder:text-sm text-white w-full bg-[#323232] pl-12 pr-12 h-12 rounded-xl outline-none border border-transparent focus:border-[#FF7800]"
-            placeholder="Confirm your password"
+            placeholder={tx("Confirm your password")}
             type={showConfirmPassword ? "text" : "password"}
             required
           />
@@ -282,7 +283,7 @@ const SignUp = () => {
 
         {formData.confirmPassword &&
           formData.password !== formData.confirmPassword && (
-            <p className="text-xs text-red-400 -mt-4">Passwords do not match</p>
+            <p className="text-xs text-red-400 -mt-4">{tx("Passwords do not match")}</p>
           )}
 
         {/* remember me box */}
@@ -296,7 +297,7 @@ const SignUp = () => {
               className="w-4 h-4 accent-[#FF8D28] rounded"
             />
             <span className="text-sm font-semibold text-[#b3b3b3]">
-              Remember me
+              {tx("Remember me")}
             </span>
           </label>
         </div>
@@ -310,7 +311,7 @@ const SignUp = () => {
             {registerUserMutation.isPending ? (
               <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             ) : (
-              "Sign Up"
+              tx("Sign Up")
             )}
           </button>
         </div>

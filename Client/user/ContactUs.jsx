@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { Instagram, Send, Phone, ArrowUpRight } from "lucide-react";
 import { motion } from "framer-motion";
+import { tx } from "@/i18n";
 
 const CONTACT_LINKS = [
   {
     label: "Instagram",
-    value: "@paysso_event",
-    href: "https://www.instagram.com/paysso_event?stkn=MWU0NHZybzY5cWlkdQ%3D%3D&utm_source=qr",
+    value: "@paysso.et",
+    href: "https://www.instagram.com/paysso.et",
     Icon: Instagram,
   },
   {
@@ -16,7 +17,7 @@ const CONTACT_LINKS = [
     Icon: Send,
   },
   {
-    label: "Phone",
+    label: tx("Phone"),
     value: "+251 935 385 438",
     href: "tel:+251935385438",
     Icon: Phone,
@@ -37,14 +38,13 @@ const ContactUs = () => {
           transition={{ duration: 0.5 }}
         >
           <p className="text-[11px] font-black uppercase tracking-[0.3em] text-[#FF7A00] mb-3">
-            We're here to help
+            {tx("We're here to help")}
           </p>
           <h1 className="text-4xl sm:text-5xl font-black uppercase tracking-tight mb-4">
-            Contact Us
+            {tx("Contact Us")}
           </h1>
           <p className="text-gray-500 text-sm sm:text-base max-w-md mb-12">
-            Questions about an order, an event, or anything else? Reach us
-            directly through any of the channels below.
+            {tx("Questions about an order, an event, or anything else? Reach us directly through any of the channels below.")}
           </p>
         </motion.div>
 

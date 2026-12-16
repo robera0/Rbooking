@@ -1,3 +1,7 @@
+import {
+  accessCookieOptions,
+  refreshCookieOptions,
+} from "../utils/sessionCookies.js";
 import express from "express";
 import fs from "fs";
 import path from "path";
@@ -11,15 +15,6 @@ import { imageUploader } from "../liberary/index.js";
 
 const router = express.Router();
 
-const isProduction = process.env.NODE_ENV === "production";
-const COOKIE_MAX_AGE = 3 * 24 * 60 * 60 * 1000;
-const cookieOptions = () => ({
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: isProduction ? "none" : "lax",
-  path: "/",
-  maxAge: COOKIE_MAX_AGE,
-});
 
 const uploadDir = path.join(process.cwd(), "uploads");
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -157,8 +152,8 @@ export const signupClub = async (req, res) => {
     await newUser.save();
 
     res
-      .cookie("accessToken", accessToken, cookieOptions())
-      .cookie("refreshToken", refreshToken, cookieOptions())
+      .cookie("accessToken", accessToken, accessCookieOptions())
+      .cookie("refreshToken", refreshToken, refreshCookieOptions())
       .status(201)
       .json({
         success: true,

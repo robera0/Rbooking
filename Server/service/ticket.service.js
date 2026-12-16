@@ -92,7 +92,13 @@ class TicketService {
           customerName: {
             $cond: [
               { $eq: ["$channel", "door"] },
-              "Door sale",
+              {
+                $cond: [
+                  { $gt: ["$payerName", ""] },
+                  { $concat: ["$payerName", " (door)"] },
+                  "Door sale",
+                ],
+              },
               {
                 $trim: {
                   input: {

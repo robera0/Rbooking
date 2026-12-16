@@ -1,4 +1,8 @@
 import "dotenv/config";
+import { logEvent } from "./utils/logger.js";
+import { captureConsole, logCrashes, logOutgoing } from "./utils/logSetup.js";
+import { requestLog, resumeLogContext } from "./middlewares/requestLog.js";
+import oditClient from "./service/oditClient.service.js";
 import express from "express";
 import cors from "cors";
 import path from "path";
@@ -31,6 +35,11 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+captureConsole();
+logCrashes();
+logOutgoing();
+logOutgoing(oditClient);
+
 const app = express();
 const PORT = process.env.PORT || 5002;
 
@@ -44,6 +53,7 @@ const startServer = async () => {
 
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
+      logEvent("info", "server.started", { port: PORT, node: process.version, env: process.env.NODE_ENV });
     });
   } catch (error) {
     console.error("Server failed to start:", error);
@@ -73,7 +83,12 @@ const scanLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+app.set("trust proxy", 1);
+// First, so that requests rejected while being read are recorded too.
+app.use(requestLog);
 app.use(express.json());
+app.use(resumeLogContext);
+app.use(cookieParser());
 app.use(
   cors({
     origin: function (origin, callback) {
@@ -108,7 +123,6 @@ app.use(
     credentials: true,
   }),
 );
-app.use(cookieParser());
 app.use("/assets", express.static(path.join(process.cwd(), "assets")));
 
 // Cheap, dependency-free route so the frontend can "warm up" a sleeping/idle
@@ -119,7 +133,6 @@ app.use("/assets", express.static(path.join(process.cwd(), "assets")));
 app.get("/api/health", (req, res) => res.sendStatus(200));
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-app.set("trust proxy", 1);
 
 app.use(passport.initialize());
 

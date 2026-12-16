@@ -375,3 +375,105 @@ test("only super admins can change add-on settings or move orders", async () => 
   assert.equal((await call("PATCH", "/super_admin/settings/addons", seeded.org, { wristband: { enabled: true } })).status, 403);
   assert.equal((await call("GET", "/super_admin/addon-orders", seeded.org)).status, 403);
 });
+
+// ---- packages ----
+const catalog = [
+  {
+    kind: "wristband",
+    name: "Printed wristband",
+    badge: "Popular",
+    pricing: { mode: "per_unit", unitPrice: 15, tiers: [{ minQuantity: 100, unitPrice: 12 }] },
+  },
+  { kind: "wristband", name: "Pack of 100", pricing: { mode: "bundle", bundleQuantity: 100, bundlePrice: 1000 } },
+  { kind: "gate_staff", name: "2-for-1 gate staff", pricing: { mode: "bundle", bundleQuantity: 2, bundlePrice: 250 } },
+  { kind: "gate_staff", name: "Hidden", enabled: false, pricing: { mode: "per_unit", unitPrice: 1 } },
+];
+const savePackages = (packages, who = seeded.root) =>
+  call("PATCH", "/super_admin/settings/addons", who, { packages });
+
+test("before any package is saved, the old prices show as packages", async () => {
+  const { data } = (await call("GET", "/admin/addons/config", seeded.org)).body;
+  assert.deepEqual(
+    data.packages.map((p) => [p.id, p.name, p.pricing.unitPrice, p.available]),
+    [["legacy-wristband", "Wristband", 5, true], ["legacy-gate-staff", "Gate staff", 250, true]],
+  );
+});
+
+test("the super admin saves several types of each, and organizers see the ones switched on", async () => {
+  const saved = await savePackages(catalog);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.data.packages.length, 4);
+  const settings = await call("GET", "/super_admin/settings", seeded.root);
+  assert.match(JSON.stringify(settings.body), /Pack of 100/);
+
+  const { data } = (await call("GET", "/admin/addons/config", seeded.org)).body;
+  assert.deepEqual(data.packages.map((p) => p.name), ["Printed wristband", "Pack of 100", "2-for-1 gate staff"]);
+  assert.equal(data.packages[0].priceSummary, "ETB 15 each, ETB 12 from 100");
+  assert.equal(data.packages[1].priceSummary, "100 for ETB 1,000");
+  assert.equal(data.anyAvailable, true);
+  // Old pages still get one price per kind; a kind sold only as packs has none.
+  assert.deepEqual(data.extras.map((e) => [e.type, e.available, e.unitPrice]), [
+    ["wristband", true, 15],
+    ["gate_staff", false, 0],
+  ]);
+});
+
+test("an order mixes packages and keeps a copy of what was bought", async () => {
+  const ids = (await savePackages(catalog)).body.data.packages.map((p) => p.id);
+  const res = await order([
+    { packageId: ids[0], quantity: 100, unitPrice: 0 },
+    { packageId: ids[1], quantity: 2 },
+    { packageId: ids[2], quantity: 3 },
+  ]);
+  assert.equal(res.status, 201);
+  assert.equal(res.body.data.totalAmount, 1200 + 2000 + 750);
+  assert.deepEqual(res.body.data.items.map((i) => [i.packageName, i.quantity, i.units]), [
+    ["Printed wristband", 100, 100],
+    ["Pack of 100", 2, 200],
+    ["2-for-1 gate staff", 3, 6],
+  ]);
+
+  // Deleting every package leaves the order as it was.
+  await savePackages([]);
+  const kept = await call("GET", `/admin/addon-orders/${res.body.data._id}`, seeded.org);
+  assert.equal(kept.body.data.items[1].packageName, "Pack of 100");
+  const admin = await call("GET", `/super_admin/addon-orders/${res.body.data._id}`, seeded.root);
+  assert.equal(admin.body.data.items[2].units, 6);
+  const after = (await call("GET", "/admin/addons/config", seeded.org)).body.data;
+  assert.deepEqual([after.packages, after.anyAvailable], [[], false]);
+});
+
+test("editing a package keeps its id, and a switched-off one cannot be ordered", async () => {
+  const packages = (await savePackages(catalog)).body.data.packages;
+  const edited = packages.map((p, i) => (i === 0 ? { ...p, name: "Renamed", enabled: false } : p));
+  const again = (await savePackages(edited)).body.data.packages;
+  assert.equal(again[0].id, packages[0].id);
+  const res = await order([{ packageId: packages[0].id, quantity: 1 }]);
+  assert.equal(res.status, 400);
+  assert.match(res.body.message, /no longer available/i);
+});
+
+test("a bad package is refused with a reason and nothing changes", async () => {
+  await savePackages(catalog);
+  const res = await savePackages([{ kind: "wristband", name: "", pricing: { mode: "per_unit", unitPrice: 1 } }]);
+  assert.equal(res.status, 400);
+  assert.match(res.body.message, /name is required/i);
+  const { data } = (await call("GET", "/admin/addons/config", seeded.org)).body;
+  assert.equal(data.packages.length, 3);
+});
+
+test("only the super admin can change packages", async () => {
+  assert.equal((await savePackages(catalog, seeded.org)).status, 403);
+});
+
+test("orders made before packages still load", async () => {
+  const old = await AddonOrder.create({
+    eventId: seeded.event._id,
+    adminId: seeded.orgProfile._id,
+    items: [{ type: "wristband", quantity: 10, unitPrice: 5, subtotal: 50 }],
+    totalAmount: 50,
+  });
+  const res = await call("GET", `/admin/addon-orders/${old._id}`, seeded.org);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.items[0].packageName, undefined);
+});

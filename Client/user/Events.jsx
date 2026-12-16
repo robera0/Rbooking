@@ -19,12 +19,13 @@ import { isEventSoldOut, sinkSoldOutEvents } from "@/lib/soldOut";
 import { CalendarDemo } from "@/components/ui/calendar";
 import toast from "react-hot-toast";
 import EventTile from "./components/EventTile";
+import { dateLocale, tx } from "@/i18n";
 
 const CATEGORIES = [
-  { label: "All", value: "" },
-  { label: "Events", value: "generic" },
-  { label: "Concerts", value: "concert" },
-  { label: "Festivals", value: "festival" },
+  { label: tx("All"), value: "" },
+  { label: tx("Events"), value: "generic" },
+  { label: tx("Concerts"), value: "concert" },
+  { label: tx("Festivals"), value: "festival" },
 ];
 
 const GRID_CLASS =
@@ -85,7 +86,7 @@ const Events = () => {
     clickEvent.stopPropagation();
 
     if (!user) {
-      toast.error("Please sign in to save events", { id: "signin-required" });
+      toast.error(tx("Please sign in to save events"), { id: "signin-required" });
       navigate("/login", { state: { from: location } });
       return;
     }
@@ -107,11 +108,11 @@ const Events = () => {
 
   const selectedDateLabel =
     date instanceof Date
-      ? date.toLocaleDateString("en-US", {
+      ? date.toLocaleDateString(dateLocale(), {
           month: "short",
           day: "numeric",
         })
-      : "Date";
+      : tx("Date");
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[#121417] pb-28 text-white">
@@ -119,14 +120,13 @@ const Events = () => {
         {/* ── Page heading ───────────────────────────────────────────── */}
         <header className="pt-10 sm:pt-14">
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#FF7A00]">
-            Browse the calendar
+            {tx("Browse the calendar")}
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Explore
+            {tx("Explore")}
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-gray-400">
-            Every event on Paysso, in one feed. Filter by what you&apos;re into
-            and find your next night out.
+            {tx("Every event on Paysso, in one feed. Filter by what you're into and find your next night out.")}
           </p>
         </header>
 
@@ -163,7 +163,7 @@ const Events = () => {
                   type="button"
                   onClick={() => setDateOpen((open) => !open)}
                   aria-expanded={dateOpen}
-                  aria-label="Filter by date"
+                  aria-label={tx("Filter by date")}
                   className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[10px] font-black uppercase tracking-[0.18em] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] ${
                     date
                       ? "bg-[#FF7A00] text-black"
@@ -201,7 +201,7 @@ const Events = () => {
                   onClick={clearFilters}
                   className="shrink-0 rounded-full px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-gray-500 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00]"
                 >
-                  Clear
+                  {tx("Clear")}
                 </button>
               )}
             </div>
@@ -215,15 +215,15 @@ const Events = () => {
                 type="search"
                 value={search || ""}
                 onChange={(inputEvent) => setSearch(inputEvent.target.value)}
-                placeholder="Search events, artists, venues"
-                aria-label="Search events"
+                placeholder={tx("Search events, artists, venues")}
+                aria-label={tx("Search events")}
                 className="h-11 w-full rounded-full border border-white/[0.08] bg-white/[0.02] pl-11 pr-10 text-[12px] font-semibold text-white outline-none transition placeholder:text-gray-600 focus:border-[#FF7A00]/50 focus:bg-white/[0.04]"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  aria-label="Clear search"
+                  aria-label={tx("Clear search")}
                   className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-gray-500 transition hover:bg-white/10 hover:text-white"
                 >
                   <X size={13} />
@@ -238,7 +238,7 @@ const Events = () => {
           <span className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-gray-600">
             <SlidersHorizontal size={12} />
             {eventLoading
-              ? "Loading"
+              ? tx("Loading")
               : `${filteredEvents.length} ${
                   filteredEvents.length === 1 ? "event" : "events"
                 }`}
@@ -247,7 +247,7 @@ const Events = () => {
             to="/"
             className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-600 transition hover:text-[#FF7A00]"
           >
-            Back to discover
+            {tx("Back to discover")}
           </Link>
         </div>
 
@@ -321,18 +321,17 @@ const Events = () => {
                   <SearchX size={26} className="text-gray-700" />
                 </div>
                 <h2 className="text-2xl font-black uppercase tracking-tighter">
-                  Nothing here yet
+                  {tx("Nothing here yet")}
                 </h2>
                 <p className="mt-2 max-w-sm text-sm text-gray-500">
-                  No events match these filters. Try widening your search or
-                  clearing everything.
+                  {tx("No events match these filters. Try widening your search or clearing everything.")}
                 </p>
                 <button
                   type="button"
                   onClick={clearFilters}
                   className="mt-8 rounded-full bg-[#FF7A00] px-7 py-3 text-[10px] font-black uppercase tracking-[0.2em] text-black transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] focus-visible:ring-offset-4 focus-visible:ring-offset-[#121417]"
                 >
-                  Clear filters
+                  {tx("Clear filters")}
                 </button>
               </motion.div>
             )}

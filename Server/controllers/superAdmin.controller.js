@@ -4,6 +4,18 @@ import SuperAdminEventService from "../service/superAdminEventService.js";
 import { scanAnyTicket } from "../service/superAdminScan.service.js";
 import { ScanLog } from "../models/scanLog.model.js";
 import { recordAudit } from "../service/audit.service.js";
+import {
+  createGuestInvitations,
+  InvitationError,
+} from "../service/invitation.service.js";
+import { invitationPasses } from "./events.controller.js";
+import { readLogs } from "../service/logViewer.service.js";
+
+// What went wrong, without opening the hosting file manager.
+export const logs = catchAsync(async (req, res) => {
+  const { source, date, q, page } = req.query;
+  res.json({ success: true, ...(await readLogs({ source, date, q, page })) });
+});
 
 export const getEvents = catchAsync(async (req, res, next) => {
   const allEvents = await SuperAdminEventService.getEvent();
@@ -18,6 +30,37 @@ export const getAdmin = catchAsync(async (req, res, next) => {
   return res.status(200).json({
     success: true,
     admins: allEvents,
+  });
+});
+
+// Guest invitations for any organizer's event.
+export const createInvitations = catchAsync(async (req, res) => {
+  let created;
+  try {
+    created = await createGuestInvitations(req.params.eventId, req.user.id, req.body, {
+      allEvents: true,
+    });
+  } catch (error) {
+    if (error instanceof InvitationError) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
+    throw error;
+  }
+
+  const { invitations, eventId, eventName } = created;
+  await recordAudit({
+    req,
+    action: "invitation.create",
+    entityType: "event",
+    entityId: String(eventId),
+    message: `${invitations.length} invitation(s) for ${eventName}`,
+    metadata: { guests: invitations.map((i) => i.guestName) },
+  });
+
+  return res.status(201).json({
+    success: true,
+    eventName,
+    invitations: await invitationPasses(invitations),
   });
 });
 

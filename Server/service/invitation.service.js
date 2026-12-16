@@ -44,8 +44,14 @@ function resolveGuestNames(input, guestName, quantity) {
 }
 
 // Creates one single-use pass per guest. Only the organizer who owns the
-// event can do this.
-export async function createGuestInvitations(eventId, userId, input = {}) {
+// event can do this, or the super admin (`allEvents`) for any event, even one
+// whose organizer has invitations switched off.
+export async function createGuestInvitations(
+  eventId,
+  userId,
+  input = {},
+  { allEvents = false } = {},
+) {
   if (!mongoose.Types.ObjectId.isValid(eventId)) {
     throw new InvitationError(400, "INVALID_EVENT", "Invalid event id");
   }
@@ -78,25 +84,28 @@ export async function createGuestInvitations(eventId, userId, input = {}) {
   const guestNames = resolveGuestNames(input, guestName, quantity);
 
   const event = await Event.findById(eventId)
-    .select("name adminId invitation")
+    .select("name adminId invitation deletedAt")
     .lean();
-  if (!event)
+  if (!event || event.deletedAt)
     throw new InvitationError(404, "EVENT_NOT_FOUND", "Event not found");
 
-  const adminProfile = await AdminProfile.findOne({ userId })
-    .select("_id")
-    .lean();
+  // The pass belongs to the event's organizer, also when the super admin
+  // makes it, so the organizer's own records include it.
+  const adminProfile = allEvents
+    ? ((await AdminProfile.findById(event.adminId).select("_id").lean()) ??
+      (await AdminProfile.findOne({ userId: event.adminId }).select("_id").lean()))
+    : await AdminProfile.findOne({ userId }).select("_id").lean();
   if (!adminProfile) {
     throw new InvitationError(403, "ADMIN_REQUIRED", "Admin profile not found");
   }
-  if (!(await adminOwnsEvent(userId, event))) {
+  if (!allEvents && !(await adminOwnsEvent(userId, event))) {
     throw new InvitationError(
       403,
       "NOT_YOUR_EVENT",
       "You can only manage invitations for your own events",
     );
   }
-  if (!event.invitation?.enabled) {
+  if (!allEvents && !event.invitation?.enabled) {
     throw new InvitationError(
       400,
       "INVITATIONS_DISABLED",
@@ -122,7 +131,14 @@ export async function createGuestInvitations(eventId, userId, input = {}) {
 // Called with every gate scan token. Returns null when the token is not an
 // invitation, throws 403 when it belongs to another organizer's event (without
 // consuming or counting it), otherwise { status: "ok" | "used" | "invalid" }.
-export async function checkInInvitation(token, scannerUserId) {
+// `allEvents` is for the super admin, who acts as gate staff for any event.
+// `eventId` limits the scan to one event and is checked before anything is
+// written.
+export async function checkInInvitation(
+  token,
+  scannerUserId,
+  { allEvents = false, eventId = null } = {},
+) {
   if (typeof token !== "string" || !token) return null;
 
   const existing = await Invitation.findOne({ ticketId: token }).lean();
@@ -131,7 +147,14 @@ export async function checkInInvitation(token, scannerUserId) {
   const event = await Event.findById(existing.eventId)
     .select("name adminId")
     .lean();
-  if (!event || !(await adminOwnsEvent(scannerUserId, event))) {
+  if (eventId && String(existing.eventId) !== String(eventId)) {
+    throw new InvitationError(
+      403,
+      "WRONG_EVENT",
+      "Invitation is for a different event",
+    );
+  }
+  if (!event || (!allEvents && !(await adminOwnsEvent(scannerUserId, event)))) {
     throw new InvitationError(
       403,
       "NOT_YOUR_EVENT",

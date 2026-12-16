@@ -46,12 +46,16 @@ import { useService } from "@/Context/ServiceContext";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import { eventService } from "@/Context/ApiEvent";
 import api from "../src/Context/api/api.config";
-import CheckoutModal from "@/components/Reusable";
+import CheckoutPanel from "./checkout/CheckoutPanel";
 import SpotifyEmbed from "@/components/SpotifyEmbed";
 import HeroPlayButton from "./components/HeroPlayButton";
 import { Navigate, useLocation } from "react-router-dom";
 import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
+import { formatDate, tx } from "@/i18n";
+import { IMAGE_WIDTH, sizedImage } from "@/lib/imageUrl";
+import WhenVisible from "@/components/WhenVisible";
+import { eventIdFromParam, eventPath } from "@/lib/eventLink";
 
 /* ─── tiny helpers */
 const Orb = ({ className }) => (
@@ -106,7 +110,7 @@ const StarRating = ({ rating, onRate, size = 20 }) => {
             onClick={() => onRate(star)}
             onMouseEnter={() => setHoverVal(star)}
             className="p-0.5 transition-transform hover:scale-110 active:scale-95"
-            aria-label={`Rate ${star} star${star > 1 ? "s" : ""}`}
+            aria-label={tx(star > 1 ? "Rate {count} stars" : "Rate {count} star", { count: star })}
           >
             <Star
               size={size}
@@ -262,9 +266,10 @@ const SkeletonLoadingScreen = () => (
 );
 
 const EventInfo = () => {
-  const { eventId, ticketId } = useParams();
-  const { setEditMenuActive, setCheckoutOpen, API_URL, checkoutOpen } =
-    useService();
+  const { eventId: eventParam, ticketId } = useParams();
+  // The link reads "event-name-by-organizer-<id>"; only the id matters.
+  const eventId = eventIdFromParam(eventParam);
+  const { API_URL } = useService();
   const {
     fetchEventById,
     usererror,
@@ -342,12 +347,12 @@ const EventInfo = () => {
     },
     onError: (err) => {
       if (err?.response?.status === 401) {
-        toast.error("Please sign in to follow", { id: "follow-signin" });
+        toast.error(tx("Please sign in to follow"), { id: "follow-signin" });
         navigate("/login", { state: { from: location } });
         return;
       }
       toast.error(
-        err?.response?.data?.message || "Could not update follow",
+        err?.response?.data?.message || tx("Could not update follow"),
       );
     },
   });
@@ -367,7 +372,7 @@ const EventInfo = () => {
   // number of hooks between renders and crashes the page.
   const coverSrc = images[0]
     ? images[0].startsWith("http")
-      ? images[0]
+      ? sizedImage(images[0], IMAGE_WIDTH.banner)
       : `${API_URL}/${images[0]}`
     : "/Login.jpg";
   const [coverTint, setCoverTint] = useState(null);
@@ -384,6 +389,16 @@ const EventInfo = () => {
     (t) => t.isActive !== false,
   );
 
+  // Show the readable link in the address bar, so copying or sharing it says
+  // which event it is. Done directly on the history so the page doesn't reload.
+  useEffect(() => {
+    if (!event?._id || event._id !== eventId) return;
+    const path = eventPath(event, organizer?.organizationName);
+    if (window.location.pathname === path) return;
+    const { search, hash } = window.location;
+    window.history.replaceState(window.history.state, "", path + search + hash);
+  }, [event, eventId, organizer?.organizationName]);
+
   const { mutation: wishlistMutation } = useWishlistMutation();
 
   const checkWishlist = (id) => {
@@ -398,7 +413,7 @@ const EventInfo = () => {
     ev.stopPropagation();
 
     if (!user) {
-      toast.error("Please sign in to save events", { id: "signin-required" });
+      toast.error(tx("Please sign in to save events"), { id: "signin-required" });
       navigate("/login", { state: { from: location } });
       return;
     }
@@ -427,7 +442,7 @@ const EventInfo = () => {
       { text: commentText, rating: rating, eventId: eventId },
       {
         onSuccess: () => {
-          toast.success("Comment posted successfully!");
+          toast.success(tx("Comment posted successfully!"));
           setCommentText("");
           setRating(0);
         },
@@ -442,8 +457,8 @@ const EventInfo = () => {
     const isReactEvent = eventData && eventData.nativeEvent;
     const data = isReactEvent || !eventData ? {} : eventData;
 
-    const title = data?.name || "Check out this event!";
-    const text = data?.desc || `Get your tickets for ${title} now!`;
+    const title = data?.name || tx("Check out this event!");
+    const text = data?.desc || tx("Get your tickets for {name} now!", { name: title });
 
     // Cleanly extract URL string
     const url =
@@ -470,7 +485,7 @@ const EventInfo = () => {
     // 2. Clipboard Fallback
     try {
       await navigator.clipboard.writeText(String(url));
-      toast.success("Event link copied to clipboard!", {
+      toast.success(tx("Event link copied to clipboard!"), {
         id: "share-success",
         style: {
           background: "#121417",
@@ -480,7 +495,7 @@ const EventInfo = () => {
       });
     } catch (err) {
       console.error("Failed to copy link:", err);
-      toast.error("Unable to copy link.", { id: "share-error" });
+      toast.error(tx("Unable to copy link."), { id: "share-error" });
     }
   };
 
@@ -523,7 +538,7 @@ const EventInfo = () => {
         "linear-gradient(120deg, #DC2626 0%, #B91C1C 60%, #991B1B 100%)",
       ctaGradient: "linear-gradient(135deg, #444 0%, #333 50%, #222 100%)",
       accentColor: "#EF4444",
-      label: "SOLD OUT",
+      label: tx("SOLD OUT"),
     },
   };
 
@@ -567,14 +582,14 @@ const EventInfo = () => {
     ? moment(event.dates.end.localDate)
     : null;
   const eventDateLabel = hasStartDate
-    ? startMoment.format("dddd, MMMM D, YYYY")
-    : "Date to be announced";
+    ? formatDate(startMoment, "dddd, MMMM D, YYYY")
+    : tx("Date to be announced");
   const startTimeLabel = !dateTbd && event?.dates?.start?.localTime
-    ? moment(event.dates.start.localTime, "HH:mm:ss").format("h:mm A")
+    ? formatDate(moment(event.dates.start.localTime, "HH:mm:ss"), "h:mm A")
     : "";
   const endTimeLabel =
     endMoment && event?.dates?.end?.localTime
-      ? moment(event.dates.end.localTime, "HH:mm:ss").format("h:mm A")
+      ? formatDate(moment(event.dates.end.localTime, "HH:mm:ss"), "h:mm A")
       : "";
   let timezoneLabel = "";
   if (event?.dates?.timezone) {
@@ -594,7 +609,7 @@ const EventInfo = () => {
     ? `${startTimeLabel}${endTimeLabel ? ` – ${endTimeLabel}` : ""}${
         timezoneLabel ? ` (${timezoneLabel})` : ""
       }`
-    : "Time to be announced";
+    : tx("Time to be announced");
 
   const totalQuantity = allTickets.reduce(
     (sum, item) => sum + (item.totalQuantity || 0),
@@ -628,7 +643,7 @@ const EventInfo = () => {
   ].slice(0, 2);
 
   const organizerName =
-    organizer?.organizationName || event?.adminId?.organizationName || "Paysso Events";
+    organizer?.organizationName || event?.adminId?.organizationName || tx("Paysso Events");
   const organizerInitials = organizerName
     .split(" ")
     .filter(Boolean)
@@ -660,7 +675,7 @@ const EventInfo = () => {
     ...(event?.amenities?.other || []),
   ].filter(Boolean);
   const soundLabel = genreChips.length
-    ? `Sound: ${genreChips.join(" & ")}`
+    ? tx("Sound: {name}", { name: genreChips.join(" & ") })
     : "";
 
   const mapQuery = encodeURIComponent(
@@ -669,31 +684,27 @@ const EventInfo = () => {
   const mapEmbedUrl = `https://www.google.com/maps?q=${mapQuery}&output=embed`;
   const mapLink = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
 
-  const heroImageSrc = images[0]
-    ? images[0].startsWith("http")
-      ? images[0]
-      : `${API_URL}/${images[0]}`
-    : "/Login.jpg";
+  const heroImageSrc = coverSrc;
 
   const descParagraphs = (
-    event?.desc || "No description available for this event."
+    event?.desc || tx("No description available for this event.")
   )
     .split(/\n+/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
   const venueLine = [venue?.address, venue?.city].filter(Boolean).join(", ");
   const doorsOpenLabel = !dateTbd && event?.dates?.start?.localTime
-    ? moment(event.dates.start.localTime, "HH:mm:ss").format("h:mm A")
+    ? formatDate(moment(event.dates.start.localTime, "HH:mm:ss"), "h:mm A")
     : "";
   const organizerEventsLabel =
     (organizer?.eventsCount ?? previousEvents.length) > 0
-      ? `${organizer?.eventsCount ?? previousEvents.length} events hosted`
-      : "Event organizer";
+      ? tx("{count} events hosted", { count: organizer?.eventsCount ?? previousEvents.length })
+      : tx("Event organizer");
   const ratingLabel =
-    ratingReviews > 0 ? `${ratingScore.toFixed(1)} Verified Rating` : "";
+    ratingReviews > 0 ? tx("{rating} Verified Rating", { rating: ratingScore.toFixed(1) }) : "";
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-[#0B0C0F] text-[#F4F4F5] antialiased">
+    <div className="relative flex min-h-screen flex-col bg-[#0B0C0F] pb-8 text-[#F4F4F5] antialiased lg:pb-0">
       {/* Cover image, softly blurred, held behind the whole page. */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <img
@@ -742,7 +753,7 @@ const EventInfo = () => {
                   imageEvent.currentTarget.onerror = null;
                   imageEvent.currentTarget.src = "/Login.jpg";
                 }}
-                alt={event?.name || "Event"}
+                alt={event?.name || tx("Event")}
                 className="absolute inset-0 h-full w-full object-cover"
               />
               <div
@@ -758,12 +769,12 @@ const EventInfo = () => {
                 {isSoldOut ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white backdrop-blur">
                     <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
-                    Sold out
+                    {tx("Sold out")}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white backdrop-blur">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#FFB020]" />
-                    Live selling
+                    {tx("Live selling")}
                   </span>
                 )}
               </div>
@@ -772,7 +783,7 @@ const EventInfo = () => {
                 <button
                   onClick={handleWishlistToggle}
                   disabled={wishlistMutation.isLoading}
-                  aria-label="Save event"
+                  aria-label={tx("Save event")}
                   className={`flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur transition-all active:scale-90 ${
                     checkWishlist(eventId)
                       ? "border-[#FF7A00] bg-[#FF7A00] text-black"
@@ -787,7 +798,7 @@ const EventInfo = () => {
                 </button>
                 <button
                   onClick={() => shareEvent(event)}
-                  aria-label="Share event"
+                  aria-label={tx("Share event")}
                   className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white backdrop-blur transition-all hover:bg-black/65 active:scale-90"
                 >
                   <Share2 size={14} />
@@ -796,10 +807,10 @@ const EventInfo = () => {
 
               <div className="absolute inset-x-4 bottom-4 sm:inset-x-6 sm:bottom-6">
                 <span className="inline-flex rounded-md border border-[#E0B341]/45 bg-black/45 px-2.5 py-1 text-[8px] font-bold uppercase tracking-[0.28em] text-[#E0B341] backdrop-blur">
-                  Exclusive experience
+                  {tx("Exclusive experience")}
                 </span>
                 <h1 className="mt-3 max-w-[95%] text-[32px] font-black uppercase leading-[0.95] tracking-[-0.02em] text-white sm:text-[44px] lg:text-[64px]">
-                  {event?.name || "Event"}
+                  {event?.name || tx("Event")}
                 </h1>
                 <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] font-medium sm:text-[13px]">
                   {genreChips[0] && (
@@ -835,7 +846,7 @@ const EventInfo = () => {
           </motion.section>
 
           {/* ── RIGHT RAIL: TICKET + POLICIES ── */}
-          <aside className="space-y-3 sm:space-y-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:w-full lg:max-w-[520px] lg:self-start">
+          <aside className="space-y-3 sm:space-y-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100vh-6rem)] lg:w-full lg:max-w-[520px] lg:self-start lg:overflow-y-auto">
             {/* PHYSICAL TICKET STUB */}
             <motion.div
               layout
@@ -846,7 +857,7 @@ const EventInfo = () => {
                 duration: 0.7,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="overflow-hidden rounded-[22px] border border-white/10 shadow-2xl"
+              className="overflow-clip rounded-[22px] border border-white/10 shadow-2xl"
               style={{
                 background: "linear-gradient(160deg, #141416 0%, #0e0e10 100%)",
               }}
@@ -864,11 +875,11 @@ const EventInfo = () => {
                 <div className="absolute -bottom-6 -left-6 h-24 w-24 rounded-full bg-black/10" />
 
                 <p className="relative z-10 text-[10px] font-black uppercase tracking-[0.45em] text-black/60">
-                  Paysso · Official Ticket
+                  {tx("Paysso · Official Ticket")}
                 </p>
                 <div className="relative z-10 mt-3 flex items-start justify-between gap-4">
                   <h2 className="max-w-[420px] text-3xl font-black uppercase leading-[1.05] tracking-tight text-black sm:text-4xl">
-                    {event?.name || "Event"}
+                    {event?.name || tx("Event")}
                   </h2>
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-black/10">
                     <Ticket size={22} className="text-black/70" />
@@ -878,18 +889,18 @@ const EventInfo = () => {
                 <div className="relative z-10 mt-6 flex gap-6">
                   <div>
                     <p className="mb-1 text-[8px] font-black uppercase tracking-[0.3em] text-black/50">
-                      Date
+                      {tx("Date")}
                     </p>
                     <p className="text-[12px] font-black text-black">
                       {hasStartDate
-                        ? startMoment.format("ddd, MMM DD YYYY")
+                        ? formatDate(startMoment, "ddd, MMM DD YYYY")
                         : "TBA"}
                     </p>
                   </div>
                   <div className="w-[1px] bg-black/15" />
                   <div className="min-w-0">
                     <p className="mb-1 text-[8px] font-black uppercase tracking-[0.3em] text-black/50">
-                      Venue
+                      {tx("Venue")}
                     </p>
                     <p className="truncate text-[12px] font-black text-black">
                       {event?.links?.venues?.name}
@@ -905,205 +916,20 @@ const EventInfo = () => {
                 <div className="-mr-2.5 h-5 w-5 shrink-0 rounded-full bg-[#0B0C0F]" />
               </div>
 
-              {/* TICKET BODY */}
-              <div className="space-y-4 px-6 py-5 sm:px-7 sm:py-6">
-                <div>
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <p className="text-[8px] font-black uppercase tracking-[0.4em] text-gray-600">
-                      Choose Your Ticket
-                    </p>
-                    {!isSoldOut && (
-                      <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-emerald-400">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                        Live
-                      </span>
-                    )}
-                  </div>
-                  <div className="relative">
-                    <div className="flex max-h-[200px] flex-col gap-2 overflow-y-auto pr-0.5">
-                      {allTickets.map((t) => {
-                        const typeKey =
-                          t.name?.toLowerCase()?.trim() || "standard";
-                        const tTheme =
-                          ticketThemes[typeKey] || ticketThemes.standard;
-                        const isActive = t._id === activeTicket?._id;
-                        const rowSoldOut = (t.availableQuantity ?? 0) <= 0;
-
-                        return (
-                          <button
-                            key={t._id}
-                            disabled={rowSoldOut}
-                            onClick={() => setSelectedTicketId(t._id)}
-                            className={`flex w-full shrink-0 items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors sm:px-4 ${
-                              rowSoldOut
-                                ? "cursor-not-allowed border-white/[0.04] bg-white/[0.01] opacity-50"
-                                : isActive
-                                ? "bg-white/[0.04]"
-                                : "border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04]"
-                            }`}
-                            style={
-                              isActive && !rowSoldOut
-                                ? {
-                                    borderColor: tTheme?.accentColor,
-                                    backgroundColor: `${tTheme?.accentColor}1a`,
-                                  }
-                                : undefined
-                            }
-                          >
-                            <span
-                              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2"
-                              style={{
-                                borderColor: isActive
-                                  ? tTheme?.accentColor
-                                  : "#444",
-                              }}
-                            >
-                              {isActive && (
-                                <span
-                                  className="h-1.5 w-1.5 rounded-full"
-                                  style={{
-                                    backgroundColor: tTheme?.accentColor,
-                                  }}
-                                />
-                              )}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span
-                                className={`block truncate text-[12px] font-black uppercase tracking-wide ${
-                                  isActive ? "text-white" : "text-gray-300"
-                                }`}
-                              >
-                                {t?.name}
-                              </span>
-                            </span>
-                            <span className="shrink-0 text-right">
-                              {t?.price === 0 ? (
-                                <span className="text-[14px] font-black text-white">
-                                  FREE
-                                </span>
-                              ) : (
-                                <>
-                                  <span className="text-[17px] font-black text-white">
-                                    {t?.price}
-                                  </span>
-                                  <span className="ml-1 text-[8px] font-bold text-white/40">
-                                    ETB
-                                  </span>
-                                </>
-                              )}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {allTickets.length > 3 && (
-                      <div className="pointer-events-none absolute bottom-0 left-0 right-1 h-8 rounded-b-2xl bg-gradient-to-t from-[#141416] to-transparent" />
-                    )}
-                  </div>
-                  {allTickets.length > 3 && (
-                    <p className="mt-1.5 text-center text-[8px] font-black uppercase tracking-widest text-gray-600">
-                      Scroll for {allTickets.length - 3} more
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  {[
-                    {
-                      label: "Doors Open",
-                      value: doorsOpenLabel || "Check venue",
-                    },
-                    showAvailability && {
-                      label: "Available Tickets",
-                      value: activeTicket?.availableQuantity ?? "—",
-                    },
-                  ]
-                    .filter(Boolean)
-                    .map(({ label, value }) => (
-                      <div
-                        key={label}
-                        className="flex items-center justify-between"
-                      >
-                        <span className="text-[10px] font-black uppercase tracking-widest text-gray-600">
-                          {label}
-                        </span>
-                        <span className="text-[12px] font-bold text-gray-300">
-                          {value}
-                        </span>
-                      </div>
-                    ))}
-                </div>
-
-                <button
-                  disabled={isSoldOut}
-                  onClick={() => {
-                    if (!user || usererror) {
-                      navigate("/login", { state: { from: location } });
-                      return;
-                    }
-                    setCheckoutOpen(true);
-                  }}
-                  className={`flex w-full items-center justify-center gap-3 rounded-2xl py-4 ${
-                    isSoldOut ? "cursor-not-allowed opacity-80" : ""
-                  }`}
-                  style={{ background: theme?.ctaGradient }}
-                >
-                  <span
-                    className={`text-[13px] font-black uppercase tracking-widest ${
-                      isSoldOut ? "text-red-500" : "text-black"
-                    }`}
-                  >
-                    {isSoldOut ? "Sold Out" : "Get Tickets"}
-                  </span>
-                  {!isSoldOut && <MoveRight size={16} className="text-black" />}
-                </button>
-              </div>
-
-              {/* BARCODE STUB */}
-              <div className="relative">
-                <div className="relative flex items-center">
-                  <div className="-ml-2.5 h-5 w-5 shrink-0 rounded-full bg-[#0B0C0F]" />
-                  <div className="flex-1 border-t-2 border-dashed border-white/[0.07]" />
-                  <div className="-mr-2.5 h-5 w-5 shrink-0 rounded-full bg-[#0B0C0F]" />
-                </div>
-                <div className="flex items-center justify-between px-6 py-5 sm:px-7">
-                  <div className="flex h-8 items-end gap-[1px] sm:h-10 sm:gap-[2px]">
-                    {Array.from({ length: 28 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className="rounded-sm"
-                        style={{
-                          backgroundColor: theme?.accentColor,
-                          opacity: 0.55,
-                          width: i % 3 === 0 ? "3px" : "1.5px",
-                          height: `${40 + (i % 5) * 8}%`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[7px] font-black uppercase tracking-widest text-gray-700">
-                      Verified Pass
-                    </p>
-                    <p className="text-[10px] font-black tracking-widest text-gray-500">
-                      #
-                      {(activeTicket?._id || eventId)?.slice(-8)?.toUpperCase()}
-                    </p>
-                  </div>
-                </div>
+              <div className="px-5 py-5 sm:px-7">
+                <CheckoutPanel
+                  event={event}
+                  eventId={eventId}
+                  tiers={allTickets}
+                  activeTicket={activeTicket}
+                  onSelectTier={setSelectedTicketId}
+                  closed={isSoldOut}
+                  isLoggedIn={Boolean(user) && !usererror}
+                  showAvailability={showAvailability}
+                  theme={theme}
+                />
               </div>
             </motion.div>
-
-            {/* TICKETS SELLING FAST */}
-            <div className="flex items-center justify-between px-1 py-2">
-              <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-400">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                Tickets selling fast
-              </span>
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">
-                Secure checkout
-              </span>
-            </div>
           </aside>
 
           {/* ── LEFT COLUMN: DETAILS ── */}
@@ -1113,7 +939,7 @@ const EventInfo = () => {
               <div className="flex items-center gap-4 py-1 sm:pr-6">
                 <div className="flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]">
                   <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/45">
-                    {hasStartDate ? startMoment.format("MMM") : "TBA"}
+                    {hasStartDate ? formatDate(startMoment, "MMM") : tx("TBA")}
                   </span>
                   <span className="text-2xl font-black leading-none text-white">
                     {hasStartDate ? startMoment.format("DD") : "—"}
@@ -1121,7 +947,7 @@ const EventInfo = () => {
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">
-                    Date &amp; Time
+                    {tx("Date & Time")}
                   </p>
                   <p className="mt-1 text-[16px] font-semibold leading-snug text-white">
                     {eventDateLabel}
@@ -1139,10 +965,10 @@ const EventInfo = () => {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">
-                      Venue Location
+                      {tx("Venue Location")}
                     </p>
                     <p className="mt-1 text-[16px] font-semibold leading-snug text-white">
-                      {venue?.name || "Venue to be announced"}
+                      {venue?.name || tx("Venue to be announced")}
                     </p>
                     {venueLine && (
                       <p className="mt-0.5 text-[13px] leading-relaxed text-white/45">
@@ -1154,7 +980,7 @@ const EventInfo = () => {
                     href={mapLink}
                     target="_blank"
                     rel="noreferrer"
-                    aria-label="Open location in Google Maps"
+                    aria-label={tx("Open location in Google Maps")}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/40 transition-colors hover:bg-white/5 hover:text-white"
                   >
                     <ExternalLink size={14} />
@@ -1164,19 +990,21 @@ const EventInfo = () => {
                   type="button"
                   onClick={() => setShowMap((isOpen) => !isOpen)}
                   className="relative mt-4 block h-24 w-full overflow-hidden rounded-xl"
-                  aria-label="Toggle venue map"
+                  aria-label={tx("Toggle venue map")}
                 >
-                  <iframe
-                    title="Venue map"
-                    src={mapEmbedUrl}
-                    loading="lazy"
-                    className="pointer-events-none h-full w-full"
-                    style={{
-                      border: 0,
-                      filter:
-                        "invert(90%) hue-rotate(180deg) brightness(95%) contrast(90%)",
-                    }}
-                  />
+                  <WhenVisible className="h-full w-full">
+                    <iframe
+                      title={tx("Venue map")}
+                      src={mapEmbedUrl}
+                      loading="lazy"
+                      className="pointer-events-none h-full w-full"
+                      style={{
+                        border: 0,
+                        filter:
+                          "invert(90%) hue-rotate(180deg) brightness(95%) contrast(90%)",
+                      }}
+                    />
+                  </WhenVisible>
                   <span className="absolute inset-0 bg-[#0B0C0F]/25" />
                   <span className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#0B0C0F] to-transparent" />
                   <span className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#FF7A00] bg-[#0B0C0F]/85 text-[#FF7A00]">
@@ -1193,7 +1021,7 @@ const EventInfo = () => {
                       className="relative overflow-hidden border-t border-white/10"
                     >
                       <iframe
-                        title="Venue map expanded"
+                        title={tx("Venue map expanded")}
                         src={mapEmbedUrl}
                         className="h-full w-full"
                         style={{
@@ -1205,7 +1033,7 @@ const EventInfo = () => {
                       <button
                         type="button"
                         onClick={() => setShowMap(false)}
-                        aria-label="Close map"
+                        aria-label={tx("Close map")}
                         className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/80 text-white backdrop-blur"
                       >
                         <X size={15} />
@@ -1221,7 +1049,7 @@ const EventInfo = () => {
               <div className="mb-4 flex items-center gap-2">
                 <span className="h-4 w-[3px] rounded-full bg-[#FF7A00]" />
                 <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#FF7A00]">
-                  About this event
+                  {tx("About this event")}
                 </span>
               </div>
               <div className="space-y-3 text-[14px] leading-relaxed">
@@ -1290,7 +1118,7 @@ const EventInfo = () => {
                     href="mailto:support@paysso.com"
                     className="rounded-xl border border-white/10 bg-white/[0.04] py-2.5 text-center text-[12px] font-semibold text-white transition-colors hover:bg-white/[0.08]"
                   >
-                    Contact Host
+                    {tx("Contact Host")}
                   </a>
                   <button
                     type="button"
@@ -1302,7 +1130,7 @@ const EventInfo = () => {
                         : "bg-white text-black hover:bg-white/90"
                     }`}
                   >
-                    {followingOrganizer ? "Following" : "Follow"}
+                    {followingOrganizer ? tx("Following") : tx("Follow")}
                   </button>
                 </div>
               </div>
@@ -1320,14 +1148,14 @@ const EventInfo = () => {
                 </span>
                 <span className="min-w-0">
                   <span className="block text-[11px] font-black uppercase tracking-[0.22em] text-white">
-                    Previous Events
+                    {tx("Previous Events")}
                   </span>
                   <span className="block truncate text-[12px] text-white/40">
                     {previousEvents.length > 0
-                      ? `${previousEvents.length} photos & videos`
-                      : "Photos & videos from past shows"}
+                      ? tx("{count} photos & videos", { count: previousEvents.length })
+                      : tx("Photos & videos from past shows")}
                     <span className="ml-2 whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-[#FF7A00]">
-                      • See previous events
+                      {tx("• See previous events")}
                     </span>
                   </span>
                 </span>
@@ -1345,7 +1173,7 @@ const EventInfo = () => {
               <div className="flex items-center gap-2">
                 <ShieldCheck size={13} className="text-[#FF7A00]" />
                 <h2 className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#E0B341]">
-                  Event Policy &amp; Entry Terms
+                  {tx("Event Policy & Entry Terms")}
                 </h2>
               </div>
               {event?.policies?.length > 0 && (
@@ -1364,9 +1192,7 @@ const EventInfo = () => {
                 </ul>
               )}
               <p className="mt-2 text-[12px] leading-relaxed text-white/40">
-                Policies are set by {venue?.name || "the venue"} &amp; Paysso.
-                Non-refundable after event start. For assistance, contact
-                support@paysso.com.
+                {tx("Policies are set by {venue} & Paysso. Non-refundable after event start. For assistance, contact support@paysso.com.", { venue: venue?.name || tx("the venue") })}
               </p>
             </div>
           </div>
@@ -1399,7 +1225,7 @@ const EventInfo = () => {
                   type="button"
                   onClick={() => setShowPreviousEvents(false)}
                   className="absolute right-5 top-5 z-10 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-black/30 text-white transition-all hover:bg-white/10 active:scale-90"
-                  aria-label="Close previous events"
+                  aria-label={tx("Close previous events")}
                 >
                   <Close size={18} />
                 </button>
@@ -1407,23 +1233,22 @@ const EventInfo = () => {
                 <div className="mb-6 flex flex-col gap-5 border-b border-white/[0.07] pb-6 pr-12">
                   <div>
                     <p className="mb-2 text-[10px] font-black uppercase tracking-[0.45em] text-[#FF7A00]">
-                      Organizer archive
+                      {tx("Organizer archive")}
                     </p>
                     <h2 className="text-2xl font-black uppercase tracking-tight text-white sm:text-3xl">
-                      Previous events
+                      {tx("Previous events")}
                     </h2>
                     <p className="mt-2 max-w-xl text-sm leading-relaxed text-gray-500">
-                      See the moments, people, and energy behind the
-                      organizer&apos;s events.
+                      {tx("See the moments, people, and energy behind the organizer's events.")}
                     </p>
                   </div>
                 </div>
 
                 <div className="mb-5 flex items-center gap-2">
                   {[
-                    { id: "all", label: "All posts", icon: Grid2X2 },
-                    { id: "photo", label: "Photos", icon: Grid2X2 },
-                    { id: "video", label: "Videos", icon: Video },
+                    { id: "all", label: tx("All posts"), icon: Grid2X2 },
+                    { id: "photo", label: tx("Photos"), icon: Grid2X2 },
+                    { id: "video", label: tx("Videos"), icon: Video },
                   ].map(({ id, label, icon: Icon }) => (
                     <button
                       key={id}
@@ -1475,7 +1300,7 @@ const EventInfo = () => {
                           </div>
                         )}
                         <span className="absolute bottom-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/80">
-                          {item.type === "video" ? "Video" : "Photo"}
+                          {item.type === "video" ? tx("Video") : tx("Photo")}
                         </span>
                       </div>
                       <div className="p-4">
@@ -1491,7 +1316,7 @@ const EventInfo = () => {
                 </div>
                 {visiblePreviousEvents.length === 0 && (
                   <p className="rounded-2xl border border-dashed border-white/[0.08] py-12 text-center text-sm text-gray-600">
-                    No posts in this category yet.
+                    {tx("No posts in this category yet.")}
                   </p>
                 )}
 
@@ -1521,7 +1346,7 @@ const EventInfo = () => {
                     </div>
                     <p className="mt-1 truncate text-xs text-gray-500">
                       {organizerHandle} ·{" "}
-                      {organizer?.businessType || "Event organizer"}
+                      {organizer?.businessType || tx("Event organizer")}
                     </p>
                   </div>
                   <div className="flex items-center justify-between gap-5 sm:justify-end">
@@ -1531,7 +1356,7 @@ const EventInfo = () => {
                           {organizer?.eventsCount ?? 0}
                         </p>
                         <p className="text-[8px] font-bold uppercase tracking-widest text-gray-600">
-                          Events
+                          {tx("Events")}
                         </p>
                       </div>
                       <div>
@@ -1539,7 +1364,7 @@ const EventInfo = () => {
                           {formatCount(organizer?.followersCount)}
                         </p>
                         <p className="text-[8px] font-bold uppercase tracking-widest text-gray-600">
-                          Followers
+                          {tx("Followers")}
                         </p>
                       </div>
                     </div>
@@ -1558,7 +1383,7 @@ const EventInfo = () => {
                       ) : (
                         <UserPlus size={14} />
                       )}
-                      {followingOrganizer ? "Following" : "Follow"}
+                      {followingOrganizer ? tx("Following") : tx("Follow")}
                     </button>
                   </div>
                 </div>
@@ -1569,21 +1394,6 @@ const EventInfo = () => {
         document.body,
       )}
 
-      {/* ── CHECKOUT MODAL ── */}
-      <AnimatePresence>
-        {checkoutOpen && (
-          <CheckoutModal
-            isOpen={checkoutOpen}
-            onClose={() => setCheckoutOpen(false)}
-            amount={activeTicket?.price}
-            name={event?.name}
-            eventId={eventId}
-            ticketId={activeTicket?._id || ticketId}
-            paymentMethods={event?.adminId?.paymentMethods || []}
-            registrationForm={event?.registrationForm}
-          />
-        )}
-      </AnimatePresence>
     </div>
   );
 };

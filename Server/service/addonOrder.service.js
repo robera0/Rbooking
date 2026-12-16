@@ -9,13 +9,8 @@ import {
   adminOwnsEvent,
   getAdminIdentities,
 } from "../utils/adminOwnership.js";
-import {
-  paymentConfigured,
-  priceItems,
-  unitPriceFor,
-  isTypeEnabled,
-  QUANTITY_LIMITS,
-} from "../utils/addonPricing.js";
+import { paymentConfigured, priceItems } from "../utils/addonPricing.js";
+import { KINDS, QUANTITY_CAP, packageForLegacyType } from "../utils/addonPackages.js";
 import { cleanReceiptUrl } from "../utils/receiptUrl.js";
 import { amountsMatch } from "../utils/amount.js";
 import { nameMatchesAny } from "./receiver.service.js";
@@ -30,25 +25,33 @@ const oid = (value, label) => {
   return new mongoose.Types.ObjectId(String(value));
 };
 
-const TYPES = ["wristband", "gate_staff"];
+// Pages loaded before packages existed show one price per kind.
+const legacyExtra = (type, packages, payReady) => {
+  const pkg = packageForLegacyType(type, packages);
+  return {
+    type,
+    enabled: Boolean(pkg),
+    available: Boolean(pkg) && payReady,
+    unitPrice: pkg?.pricing.unitPrice ?? 0,
+    unit: type === "wristband" ? "per wristband" : "per person per event",
+    min: pkg?.minQuantity ?? 1,
+    max: pkg?.maxQuantity ?? QUANTITY_CAP[type],
+  };
+};
 
-// What the organizer may order right now. Extras are reported unavailable
-// until the super admin has set where payments go.
+// What the organizer may order right now. Nothing is available until the
+// super admin has set where payments go.
 export async function getAddonConfig() {
   const { addons } = await getPlatformSetting();
   const payReady = paymentConfigured(addons);
-  const extras = TYPES.map((type) => ({
-    type,
-    enabled: isTypeEnabled(type, addons),
-    available: isTypeEnabled(type, addons) && payReady,
-    unitPrice: unitPriceFor(type, addons),
-    unit: type === "wristband" ? "per wristband" : "per person per event",
-    ...QUANTITY_LIMITS[type],
-  }));
+  const packages = addons.packages
+    .filter((p) => p.enabled)
+    .map(({ sortOrder, enabled, ...p }) => ({ ...p, available: payReady }));
   return {
     currency: "ETB",
-    anyAvailable: extras.some((e) => e.available),
-    extras,
+    anyAvailable: payReady && packages.length > 0,
+    packages,
+    extras: KINDS.map((type) => legacyExtra(type, addons.packages, payReady)),
     payment: payReady
       ? {
           telebirrPhone: addons.payment.telebirrPhone,

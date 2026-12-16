@@ -2,6 +2,7 @@ import {
   ACCESS_TOKEN_SECRET,
   generateRefreshToken,
   generateAccessToken,
+  MAX_SESSIONS,
   verifyExchangeToken,
 } from "../service/token.js";
 import { hashPasswords, comparePassword } from "../service/password.js";
@@ -16,25 +17,14 @@ import AppError from "../errors/AppError.js";
 import {
   clearSessionCookies,
   revokeRefreshToken,
+  accessCookieOptions,
+  refreshCookieOptions,
 } from "../utils/sessionCookies.js";
 import mongoose from "mongoose";
 dotenv.config();
 
 const refreshToken_SECRET = process.env.REFRESH_TOKEN_SECRET;
-const isProduction = process.env.NODE_ENV === "production";
 
-// Cookies previously had no maxAge, making them session cookies that were
-// cleared on browser close regardless of the JWTs' own (longer) validity.
-// Set maxAge to match the 3-day token expiry in service/token.js so a
-// session actually lasts 3 days, closed browser or not.
-const COOKIE_MAX_AGE = 3 * 24 * 60 * 60 * 1000;
-const cookieOptions = () => ({
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: isProduction ? "none" : "lax",
-  path: "/",
-  maxAge: COOKIE_MAX_AGE,
-});
 
 export const registerAdmin = async (req, res) => {
   try {
@@ -180,8 +170,8 @@ export const registerAdmin = async (req, res) => {
     await revokeRefreshToken(req.cookies?.refreshToken);
 
     res
-      .cookie("accessToken", accessToken, cookieOptions())
-      .cookie("refreshToken", refreshToken, cookieOptions())
+      .cookie("accessToken", accessToken, accessCookieOptions())
+      .cookie("refreshToken", refreshToken, refreshCookieOptions())
       .status(201)
       .json({
         success: true,
@@ -291,12 +281,10 @@ export const login = catchAsync(async (req, res, next) => {
 
   const accessToken = generateAccessToken(payload);
   const refreshToken = generateRefreshToken(payload);
-
-  const MAX_TOKENS = 5;
   user.lastLoginAt = new Date();
   user.refreshTokens.push({ token: refreshToken });
-  if (user.refreshTokens.length > MAX_TOKENS) {
-    user.refreshTokens = user.refreshTokens.slice(-MAX_TOKENS);
+  if (user.refreshTokens.length > MAX_SESSIONS) {
+    user.refreshTokens = user.refreshTokens.slice(-MAX_SESSIONS);
   }
 
   await user.save();
@@ -305,8 +293,8 @@ export const login = catchAsync(async (req, res, next) => {
   await revokeRefreshToken(req.cookies?.refreshToken);
 
   res
-    .cookie("accessToken", accessToken, cookieOptions())
-    .cookie("refreshToken", refreshToken, cookieOptions())
+    .cookie("accessToken", accessToken, accessCookieOptions())
+    .cookie("refreshToken", refreshToken, refreshCookieOptions())
     .status(200)
     .json({ role: user.role, message: "Logged in successfully" });
 });
@@ -344,18 +332,16 @@ export const googleExchange = catchAsync(async (req, res, next) => {
   const tokenPayload = { id: user._id, email, role };
   const accessToken = generateAccessToken(tokenPayload);
   const refreshToken = generateRefreshToken(tokenPayload);
-
-  const MAX_TOKENS = 5;
   user.refreshTokens.push({ token: refreshToken });
-  if (user.refreshTokens.length > MAX_TOKENS) {
-    user.refreshTokens = user.refreshTokens.slice(-MAX_TOKENS);
+  if (user.refreshTokens.length > MAX_SESSIONS) {
+    user.refreshTokens = user.refreshTokens.slice(-MAX_SESSIONS);
   }
   await user.save();
   await revokeRefreshToken(req.cookies?.refreshToken);
 
   res
-    .cookie("accessToken", accessToken, cookieOptions())
-    .cookie("refreshToken", refreshToken, cookieOptions())
+    .cookie("accessToken", accessToken, accessCookieOptions())
+    .cookie("refreshToken", refreshToken, refreshCookieOptions())
     .status(200)
     .json({ role: user.role, message: "Logged in successfully" });
 });
@@ -417,7 +403,7 @@ export const refresh = catchAsync(async (req, res, next) => {
   const newAccessToken = generateAccessToken(payload);
 
   res
-    .cookie("accessToken", newAccessToken, cookieOptions())
+    .cookie("accessToken", newAccessToken, accessCookieOptions())
     .status(200)
     .json({ message: "Token refreshed" });
 });

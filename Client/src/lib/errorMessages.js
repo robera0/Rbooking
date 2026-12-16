@@ -1,3 +1,5 @@
+import { tx } from "../i18n/index.js";
+
 const FRIENDLY_ERROR_MAP = {
   "Failed to create draft":
     "We couldn’t save your draft right now. Please try again.",
@@ -16,29 +18,29 @@ const FRIENDLY_ERROR_MAP = {
 };
 
 const normalizeMessage = (message = "") => {
-  if (!message) return "Something went wrong. Please try again.";
+  if (!message) return tx("Something went wrong. Please try again.");
 
   const cleaned = String(message).replace(/\s+/g, " ").trim();
 
-  if (FRIENDLY_ERROR_MAP[cleaned]) return FRIENDLY_ERROR_MAP[cleaned];
+  if (FRIENDLY_ERROR_MAP[cleaned]) return tx(FRIENDLY_ERROR_MAP[cleaned]);
 
   if (/not found/i.test(cleaned)) {
-    return "The requested item could not be found. Please refresh and try again.";
+    return tx("The requested item could not be found. Please refresh and try again.");
   }
 
   if (/network|fetch|failed to fetch|timeout/i.test(cleaned)) {
-    return "We couldn’t reach the server. Please check your connection and try again.";
+    return tx("We couldn’t reach the server. Please check your connection and try again.");
   }
 
   if (/401|403|unauthorized|forbidden/i.test(cleaned)) {
-    return "You don’t have permission to complete this action.";
+    return tx("You don’t have permission to complete this action.");
   }
 
   if (/validation|required|must be|already exists|duplicate/i.test(cleaned)) {
     return cleaned;
   }
 
-  return "Something went wrong. Please try again.";
+  return tx("Something went wrong. Please try again.");
 };
 
 // An error whose message the server chose on purpose ("capacity cannot be
@@ -51,7 +53,7 @@ const isShowableClientError = (status) =>
   status >= 400 && status < 500 && status !== 401 && status !== 403;
 
 export function getFriendlyErrorMessage(error) {
-  if (!error) return "Something went wrong. Please try again.";
+  if (!error) return tx("Something went wrong. Please try again.");
 
   if (typeof error === "string") return normalizeMessage(error);
 
@@ -74,5 +76,5 @@ export function getFriendlyErrorMessage(error) {
   }
   if (error?.message) return normalizeMessage(error.message);
 
-  return "Something went wrong. Please try again.";
+  return tx("Something went wrong. Please try again.");
 }

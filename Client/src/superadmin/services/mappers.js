@@ -62,10 +62,16 @@ export const toScanResult = (body, scannedAt) => {
       eventId: body.event?.id,
       eventName: body.event?.name,
       buyerName: body.holder?.name,
-      ticketType: `${body.ticket?.name} × ${body.ticket?.quantity}`,
+      ticketType:
+        body.type === "invitation"
+          ? "Guest invitation"
+          : `${body.ticket?.name} × ${body.ticket?.quantity}`,
       usedAt: used ? body.scannedAt : null,
+      amount: body.ticket?.amount ?? null,
     },
-    reason: used ? "Ticket was already scanned" : null,
+    reason: used
+      ? `${body.type === "invitation" ? "Invitation" : "Ticket"} was already scanned`
+      : null,
     scannedAt,
   };
 };

@@ -1,3 +1,4 @@
+import { tx } from "../i18n/index.js";
 // The optional form filled in once per ticket. The server checks the same
 // rules again; these give the person quick, plain messages.
 export const FIELD_TYPES = [
@@ -43,10 +44,10 @@ const isEmpty = (value) =>
   value === undefined || value === false || (typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length);
 
 function answerProblem(field, value) {
-  if (isEmpty(value)) return field.required ? "This is required" : "";
-  if (field.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Enter a valid email";
-  if (field.type === "phone" && String(value).replace(/\D/g, "").length < 9) return "Enter a valid phone number";
-  if (field.type === "number" && !Number.isFinite(Number(value))) return "Enter a number";
+  if (isEmpty(value)) return field.required ? tx("This is required") : "";
+  if (field.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return tx("Enter a valid email");
+  if (field.type === "phone" && String(value).replace(/\D/g, "").length < 9) return tx("Enter a valid phone number");
+  if (field.type === "number" && !Number.isFinite(Number(value))) return tx("Enter a number");
   return "";
 }
 
