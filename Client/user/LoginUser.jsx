@@ -80,7 +80,7 @@ const LoginUser = () => {
         <h2 className="text-2xl lg:text-3xl font-black tracking-tight text-white">
           Welcome Back
         </h2>
-        <p className="text-[13px] text-white/40 leading-snug">
+        <p className="text-[13px] text-white/60 leading-snug">
           Log in to your Paysso account
         </p>
       </div>
@@ -104,12 +104,20 @@ const LoginUser = () => {
         )}
       </AnimatePresence>
 
-      <form onSubmit={handleSignin} className="flex flex-col gap-4">
+      <form
+        onSubmit={handleSignin}
+        className="flex flex-col gap-4 rounded-[1.75rem] border border-white/[0.09] p-5 sm:p-6"
+        style={{
+          background: "rgba(12,13,15,0.78)",
+          backdropFilter: "blur(24px)",
+          boxShadow: "0 20px 50px -30px rgba(0,0,0,0.9)",
+        }}
+      >
         {/* EMAIL */}
         <div className="flex flex-col gap-2">
           <label htmlFor="loginuse-1"
             className="text-[10px] font-black uppercase tracking-[0.2em] ml-0.5"
-            style={{ color: "#c9a88a" }}
+            style={{ color: "#F0D6B8" }}
           >
             Email
           </label>
@@ -119,17 +127,18 @@ const LoginUser = () => {
             value={useremail}
             onChange={(e) => setUseremail(e.target.value)}
             placeholder="name@domain.com"
-            className="w-full px-5 py-4 rounded-2xl text-white text-sm font-medium outline-none transition-all placeholder:text-white/20"
+            className="w-full px-5 py-4 rounded-2xl text-white text-sm font-medium outline-none transition-all placeholder:text-white/50"
             style={{
-              background: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(255,255,255,0.08)",
+              background: "rgba(10,11,13,0.85)",
+              border: "1px solid rgba(255,255,255,0.16)",
+              backdropFilter: "blur(12px)",
               caretColor: "#FF7A00",
             }}
             onFocus={(e) =>
               (e.target.style.borderColor = "rgba(255,122,0,0.5)")
             }
             onBlur={(e) =>
-              (e.target.style.borderColor = "rgba(255,255,255,0.08)")
+              (e.target.style.borderColor = "rgba(255,255,255,0.16)")
             }
           />
         </div>
@@ -138,7 +147,7 @@ const LoginUser = () => {
         <div className="flex flex-col gap-2">
           <label htmlFor="loginuse-2"
             className="text-[10px] font-black uppercase tracking-[0.2em] ml-0.5"
-            style={{ color: "#c9a88a" }}
+            style={{ color: "#F0D6B8" }}
           >
             Password
           </label>
@@ -148,17 +157,18 @@ const LoginUser = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-5 py-4 pr-14 rounded-2xl text-white text-sm font-medium outline-none transition-all placeholder:text-white/20"
+              className="w-full px-5 py-4 pr-14 rounded-2xl text-white text-sm font-medium outline-none transition-all placeholder:text-white/50"
               style={{
-                background: "rgba(255,255,255,0.05)",
-                border: "1px solid rgba(255,255,255,0.08)",
+                background: "rgba(10,11,13,0.85)",
+                border: "1px solid rgba(255,255,255,0.16)",
+                backdropFilter: "blur(12px)",
                 caretColor: "#FF7A00",
               }}
               onFocus={(e) =>
                 (e.target.style.borderColor = "rgba(255,122,0,0.5)")
               }
               onBlur={(e) =>
-                (e.target.style.borderColor = "rgba(255,255,255,0.08)")
+                (e.target.style.borderColor = "rgba(255,255,255,0.16)")
               }
             />
             <button
@@ -183,7 +193,7 @@ const LoginUser = () => {
             />
             <span
               className="text-[11px] font-semibold"
-              style={{ color: "#9a8070" }}
+              style={{ color: "#D8C3AE" }}
             >
               Remember me
             </span>
@@ -206,7 +216,6 @@ const LoginUser = () => {
           style={{
             background: "#FF7A00",
             color: "#000",
-            boxShadow: "0 4px 24px rgba(255,122,0,0.35)",
           }}
         >
           {mutation.isPending ? (
@@ -223,17 +232,17 @@ const LoginUser = () => {
         <div className="flex items-center gap-3">
           <div
             className="h-px flex-1"
-            style={{ background: "rgba(255,255,255,0.07)" }}
+            style={{ background: "rgba(255,255,255,0.14)" }}
           />
           <span
             className="text-[9px] font-black uppercase tracking-[0.25em] shrink-0"
-            style={{ color: "rgba(154,128,112,0.7)" }}
+            style={{ color: "rgba(230,210,190,0.85)" }}
           >
             or continue with
           </span>
           <div
             className="h-px flex-1"
-            style={{ background: "rgba(255,255,255,0.07)" }}
+            style={{ background: "rgba(255,255,255,0.14)" }}
           />
         </div>
 
@@ -243,14 +252,15 @@ const LoginUser = () => {
           onClick={handleGoogleLogin}
           className="w-full py-4 rounded-2xl flex items-center justify-center gap-3 text-white font-bold text-sm transition-all active:scale-[0.97]"
           style={{
-            background: "rgba(255,255,255,0.05)",
-            border: "1px solid rgba(255,255,255,0.08)",
+            background: "rgba(255,255,255,0.1)",
+            border: "1px solid rgba(255,255,255,0.18)",
+            backdropFilter: "blur(12px)",
           }}
           onMouseEnter={(e) =>
-            (e.currentTarget.style.background = "rgba(255,255,255,0.09)")
+            (e.currentTarget.style.background = "rgba(255,255,255,0.16)")
           }
           onMouseLeave={(e) =>
-            (e.currentTarget.style.background = "rgba(255,255,255,0.05)")
+            (e.currentTarget.style.background = "rgba(255,255,255,0.1)")
           }
         >
           <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
@@ -276,7 +286,7 @@ const LoginUser = () => {
       </form>
 
       {/* FOOTER */}
-      <p className="text-sm text-center" style={{ color: "#9a8070" }}>
+      <p className="text-sm text-center" style={{ color: "#D8C3AE" }}>
         New to Paysso?{" "}
         <a
           href="/sign_up"
