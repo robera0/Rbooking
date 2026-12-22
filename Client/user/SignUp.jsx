@@ -210,7 +210,7 @@ const SignUp = () => {
                     transition: { duration: 0.1, delay: 0 },
                   }}
                   {...enterCard(0.2 + cardIndex * 0.1, role.rotate)}
-                  className={`flex min-h-[320px] w-full max-w-[320px] flex-col rounded-[1.75rem] p-6 text-left shadow-[0_25px_50px_-25px_rgba(0,0,0,0.9)] lg:w-[170px] xl:w-[230px] ${role.card}`}
+                  className={`flex min-h-[320px] w-full max-w-[320px] flex-col rounded-[1.75rem] p-6 sm:p-4 text-left shadow-[0_25px_50px_-25px_rgba(0,0,0,0.9)] lg:w-[170px] xl:w-[230px] ${role.card}`}
                 >
                   <span
                     className={`flex h-10 w-10 items-center justify-center rounded-xl ${role.chip}`}
@@ -218,15 +218,15 @@ const SignUp = () => {
                     <Icon className="h-5 w-5" strokeWidth={2.4} />
                   </span>
 
-                  <h2 className="mt-10 font-serif text-[26px] leading-[1.1]">
+                  <h2 className="mt-10 font-serif text-[26px] sm:text-[22px] leading-[1.1]">
                     {role.title}
                   </h2>
-                  <p className={`mt-3 text-[12px] leading-relaxed ${role.muted}`}>
+                  <p className={`mb-4 mt-3 text-[12px] leading-relaxed ${role.muted}`}>
                     {role.description}
                   </p>
 
                   <span
-                    className={`mt-auto inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-[11px] font-bold ${role.button}`}
+                    className={`mt-auto inline-flex w-fit items-center gap-2 sm:gap-1.5 whitespace-nowrap rounded-full px-4 sm:px-3 py-2 text-[11px] font-bold ${role.button}`}
                   >
                     {role.action}
                     <ArrowRight className="h-3.5 w-3.5" />

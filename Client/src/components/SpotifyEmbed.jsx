@@ -14,7 +14,7 @@ import {
 // button (a plain iframe cannot be clicked from outside its origin).
 
 // Renders nothing unless both values are valid. The src/uri is always built
-// from the validated type + id, nso ever from an organizer's raw pasted URL.
+// from the validated type + id, never from an organizer's raw pasted URL.
 const SpotifyEmbed = ({
   spotifyType,
   spotifyId,
@@ -60,13 +60,17 @@ const SpotifyEmbed = ({
           controllerRef.current = controller;
           // Spotify reports the end of a track as position === duration with
           // isPaused still false, so loop by restarting from the top. The
-          // guard stops the repeated end events from restarting again.
+          // guard stops the repeated end events from restarting again. Single
+          // tracks only: playlists and albums must move on to the next song.
           let endingHandled = false;
           controller.addListener("playback_update", (event) => {
             const { isPaused, position, duration, isBuffering } =
               event.data || {};
             const atEnd =
-              duration > 0 && position >= duration - 250 && !isBuffering;
+              type === "track" &&
+              duration > 0 &&
+              position >= duration - 250 &&
+              !isBuffering;
             if (atEnd) {
               if (!endingHandled) {
                 endingHandled = true;
