@@ -3,6 +3,10 @@ import { Event } from "../models/events.model.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
 import { Invitation } from "../models/invitation.model.js";
 import { adminOwnsEvent } from "../utils/adminOwnership.js";
+import {
+  InvitationDesignError,
+  normalizeInvitationDesign,
+} from "../utils/invitationDesign.js";
 
 export class InvitationError extends Error {
   constructor(status, code, message) {
@@ -116,7 +120,90 @@ export async function createGuestInvitations(eventId, userId, input = {}) {
     })),
   );
 
-  return { invitations, orderId, eventName: event.name, eventId: event._id };
+  return {
+    invitations,
+    orderId,
+    eventName: event.name,
+    eventId: event._id,
+    design: event.invitation?.design || null,
+  };
+}
+
+const assertEventAccess = async (eventId, userId, select) => {
+  if (!mongoose.Types.ObjectId.isValid(eventId)) {
+    throw new InvitationError(400, "INVALID_EVENT", "Invalid event id");
+  }
+  const event = await Event.findById(eventId).select(select).lean();
+  if (!event || event.deletedAt) {
+    throw new InvitationError(404, "EVENT_NOT_FOUND", "Event not found");
+  }
+  const adminProfile = await AdminProfile.findOne({ userId })
+    .select("_id")
+    .lean();
+  if (!adminProfile) {
+    throw new InvitationError(403, "ADMIN_REQUIRED", "Admin profile not found");
+  }
+  if (!(await adminOwnsEvent(userId, event))) {
+    throw new InvitationError(
+      403,
+      "NOT_YOUR_EVENT",
+      "You can only manage invitations for your own events",
+    );
+  }
+  return event;
+};
+
+// Returns the design saved on this event, or null when it still uses the
+// built-in defaults. Only the organizer who owns the event can read it.
+export async function getInvitationDesign(eventId, userId) {
+  const event = await assertEventAccess(
+    eventId,
+    userId,
+    "name adminId invitation deletedAt",
+  );
+  const saved = event.invitation?.design;
+  return {
+    eventName: event.name,
+    design: saved || null,
+  };
+}
+
+// Saves (or replaces) this event's invitation design. The server only keeps
+// the known design fields; the uploaded background URL is stored in the design.
+export async function saveInvitationDesign(
+  eventId,
+  userId,
+  input,
+  { uploadedImageUrl } = {},
+) {
+  await assertEventAccess(eventId, userId, "adminId deletedAt");
+
+  let design;
+  try {
+    design = normalizeInvitationDesign(input, { uploadedImageUrl });
+  } catch (error) {
+    if (error instanceof InvitationDesignError) {
+      throw new InvitationError(400, error.code, error.message);
+    }
+    throw error;
+  }
+
+  const saved = await Event.findByIdAndUpdate(
+    eventId,
+    { $set: { "invitation.design": design } },
+    { new: true, runValidators: true },
+  )
+    .select("name invitation")
+    .lean();
+
+  if (!saved) {
+    throw new InvitationError(404, "EVENT_NOT_FOUND", "Event not found");
+  }
+
+  return {
+    eventName: saved.name,
+    design: saved.invitation.design,
+  };
 }
 
 // Called with every gate scan token. Returns null when the token is not an

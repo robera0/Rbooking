@@ -101,6 +101,67 @@ const AmenitySchema = new mongoose.Schema(
   { _id: false },
 );
 
+// Invitation poster design. The editor only exposes these fields; unknown
+// keys are stripped by the server before saving.
+const InvitationTextLayerSchema = new mongoose.Schema(
+  {
+    visible: Boolean,
+    text: String,
+    x: Number,
+    y: Number,
+    size: Number,
+    color: String,
+    opacity: Number,
+    weight: Number,
+    font: String,
+    tracking: Number,
+    maxWidth: Number,
+  },
+  { _id: false },
+);
+
+const InvitationQrLayerSchema = new mongoose.Schema(
+  {
+    visible: Boolean,
+    x: Number,
+    y: Number,
+    size: Number,
+    padding: Number,
+    bg: String,
+    radius: Number,
+  },
+  { _id: false },
+);
+
+const InvitationLayoutSchema = new mongoose.Schema(
+  {
+    overlay: Number,
+    label: InvitationTextLayerSchema,
+    eventName: InvitationTextLayerSchema,
+    qr: InvitationQrLayerSchema,
+    caption: InvitationTextLayerSchema,
+    guest: InvitationTextLayerSchema,
+  },
+  { _id: false },
+);
+
+const InvitationBackgroundSchema = new mongoose.Schema(
+  {
+    type: { type: String, enum: ["preset", "image"] },
+    id: String,
+    url: String,
+  },
+  { _id: false },
+);
+
+const InvitationDesignSchema = new mongoose.Schema(
+  {
+    layout: InvitationLayoutSchema,
+    background: InvitationBackgroundSchema,
+  },
+  { _id: false },
+);
+
 //  BASE EVENT SCHEMA
 
 const BaseEventSchema = new mongoose.Schema(
@@ -149,6 +210,7 @@ const BaseEventSchema = new mongoose.Schema(
     deletedAt: { type: Date, default: null },
     invitation: {
       enabled: { type: Boolean, default: false },
+      design: { type: InvitationDesignSchema, default: null },
     },
     adminId: {
       type: mongoose.Schema.Types.ObjectId,

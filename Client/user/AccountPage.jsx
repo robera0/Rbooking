@@ -6,6 +6,9 @@ import { useNavigate } from "react-router-dom";
 import LoginUser from "./LoginUser";
 import SignUp from "./SignUp";
 import ForgotPassword from "./ForgotPassword";
+import EventCoverBackdrop, {
+  useEventCoverSlides,
+} from "./components/EventCoverBackdrop";
 
 /* ── ambient orb ── */
 const Orb = ({ className }) => (
@@ -16,11 +19,25 @@ const Orb = ({ className }) => (
 
 const AccountPage = ({ pa, mode = "login" }) => {
   const navigate = useNavigate();
+  const isSignUp = mode === "signup";
+  const showCovers = isSignUp || mode === "login";
+
+  // One shared mosaic drives both the page background and the brand panel.
+  const { slides, positions, reduceMotion } = useEventCoverSlides(showCovers);
 
   const ContentComponent = mode === "login" ? LoginUser : mode === "forgot" ? ForgotPassword : SignUp;
 
   return (
     <div className="relative min-h-screen bg-[#121417] text-[#F4F4F5] antialiased overflow-hidden font-sans selection:bg-[#FF7A00]/30">
+      {/* ── POSTED EVENT COVERS ── */}
+      {showCovers && (
+        <EventCoverBackdrop
+          slides={slides}
+          positions={positions}
+          reduceMotion={reduceMotion}
+        />
+      )}
+
       {/* ── AMBIENT ORBS ── */}
       <Orb className="w-[600px] h-[600px] top-[-200px] left-[-200px] bg-[#FF7A00]/[0.08]" />
       <Orb className="w-[500px] h-[500px] bottom-[-150px] right-[-150px] bg-purple-700/[0.06]" />
@@ -38,14 +55,16 @@ const AccountPage = ({ pa, mode = "login" }) => {
         <div className="h-full flex-1 bg-white/[0.03]" />
       </div>
 
-      {/* ── SCAN-LINES TEXTURE ── */}
-      <div
-        className="absolute inset-0 pointer-events-none z-0"
-        style={{
-          backgroundImage:
-            "repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.06) 3px,rgba(0,0,0,0.06) 6px)",
-        }}
-      />
+      {/* ── SCAN-LINES TEXTURE (screens without the cover mosaic) ── */}
+      {!showCovers && (
+        <div
+          className="absolute inset-0 pointer-events-none z-0"
+          style={{
+            backgroundImage:
+              "repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.06) 3px,rgba(0,0,0,0.06) 6px)",
+          }}
+        />
+      )}
 
       {/* ===== MOBILE LAYOUT — clean full-screen like reference ===== */}
       <div className="relative z-10 lg:hidden flex flex-col min-h-screen px-6 pt-12 pb-8">
@@ -79,7 +98,9 @@ const AccountPage = ({ pa, mode = "login" }) => {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="flex-1 overflow-y-auto"
+          className={`flex-1 overflow-y-auto ${
+            isSignUp ? "" : "mx-auto w-full max-w-[440px]"
+          }`}
         >
           <ContentComponent />
         </motion.div>
@@ -91,7 +112,7 @@ const AccountPage = ({ pa, mode = "login" }) => {
           initial={{ opacity: 0, scale: 0.96, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="flex w-full max-w-5xl min-h-[660px] rounded-[2.5rem] overflow-hidden border border-white/[0.07] shadow-[0_30px_80px_rgba(0,0,0,0.6)]"
+          className={`flex w-full ${isSignUp ? "max-w-7xl" : "max-w-5xl"} min-h-[660px] rounded-[2.5rem] overflow-hidden border border-white/[0.07] shadow-[0_30px_80px_rgba(0,0,0,0.6)]`}
           style={{
             background:
               "linear-gradient(160deg,rgba(20,20,22,0.95) 0%,rgba(14,14,16,0.98) 100%)",
@@ -99,15 +120,29 @@ const AccountPage = ({ pa, mode = "login" }) => {
           }}
         >
           {/* ── LEFT: BRAND PANEL ── */}
-          <div className="w-[45%] p-16 flex flex-col justify-between border-r border-white/[0.05] relative overflow-hidden">
-            {/* background video with zoom effect */}
-            <motion.video
-              src="/Screencast From 2026-04-24 05-03-04.mp4"
-              autoPlay
-              loop
-              muted
-              className="absolute inset-0 w-full h-full object-cover opacity-30 grayscale blur-[2px]"
-            />
+          <div
+            className={`${
+              isSignUp ? "w-[32%] p-12" : "w-[45%] p-16"
+            } flex flex-col justify-between border-r border-white/[0.05] relative overflow-hidden`}
+          >
+            {/* posted event covers rotate behind the brand on sign-up;
+                the other account screens keep the original video */}
+            {showCovers ? (
+              <EventCoverBackdrop
+                slides={slides}
+                positions={positions}
+                reduceMotion={reduceMotion}
+                variant="panel"
+              />
+            ) : (
+              <motion.video
+                src="/Screencast From 2026-04-24 05-03-04.mp4"
+                autoPlay
+                loop
+                muted
+                className="absolute inset-0 w-full h-full object-cover opacity-30 grayscale blur-[2px]"
+              />
+            )}
 
             {/* dark overlay for text contrast */}
             <div className="absolute inset-0 bg-black/40" />
@@ -155,7 +190,11 @@ const AccountPage = ({ pa, mode = "login" }) => {
           </div>
 
           {/* ── RIGHT: FORM PANEL ── */}
-          <div className="w-[55%] p-14 flex flex-col justify-center relative overflow-hidden">
+          <div
+            className={`${
+              isSignUp ? "w-[68%] p-10" : "w-[55%] p-14"
+            } flex flex-col justify-center relative overflow-hidden`}
+          >
             {/* subtle inner highlight */}
             <div className="absolute inset-0 bg-black/20 pointer-events-none" />
             <div className="absolute top-0 right-0 w-48 h-48 rounded-full bg-[#FF7A00]/[0.03] blur-[60px] pointer-events-none" />

@@ -21,6 +21,8 @@ import {
   addEvent,
   createTickets,
   createInvitation,
+  getInvitationDesign,
+  saveInvitationDesign,
 } from "../controllers/events.controller.js";
 import {
   listMyReferrals,
@@ -99,6 +101,19 @@ adminRouter.post(
   authenticateTokenMiddleware,
   adminOnly,
   createInvitation,
+);
+adminRouter.get(
+  "/events/:eventId/invitation/design",
+  authenticateTokenMiddleware,
+  adminOnly,
+  getInvitationDesign,
+);
+adminRouter.put(
+  "/events/:eventId/invitation/design",
+  authenticateTokenMiddleware,
+  adminOnly,
+  upload.single("backgroundImage"),
+  saveInvitationDesign,
 );
 // eventRouter.js
 adminRouter.post(
