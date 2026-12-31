@@ -1,3 +1,4 @@
+import { singleImage } from "../utils/imageUpload.js";
 import express from "express";
 import {
   getAdminProfile,
@@ -21,6 +22,8 @@ import {
   addEvent,
   createTickets,
   createInvitation,
+  getInvitationDesign,
+  saveInvitationDesign,
 } from "../controllers/events.controller.js";
 import {
   listMyReferrals,
@@ -99,6 +102,19 @@ adminRouter.post(
   authenticateTokenMiddleware,
   adminOnly,
   createInvitation,
+);
+adminRouter.get(
+  "/events/:eventId/invitation/design",
+  authenticateTokenMiddleware,
+  adminOnly,
+  getInvitationDesign,
+);
+adminRouter.put(
+  "/events/:eventId/invitation/design",
+  authenticateTokenMiddleware,
+  adminOnly,
+  singleImage("backgroundImage"),
+  saveInvitationDesign,
 );
 // eventRouter.js
 adminRouter.post(

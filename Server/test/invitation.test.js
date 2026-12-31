@@ -7,6 +7,7 @@ import { AdminProfile } from "../models/adminProfile.model.js";
 import { Invitation } from "../models/invitation.model.js";
 import {
   createGuestInvitations,
+  saveInvitationDesign, getInvitationDesign,
   checkInInvitation,
   InvitationError,
 } from "../service/invitation.service.js";
@@ -239,4 +240,39 @@ test("pass whose event was deleted cannot be used", async () => {
   const token = await makePass(eventId, owner.userId);
   await Event.collection.deleteMany({});
   await failsWith(checkInInvitation(token, owner.userId), 403, "NOT_YOUR_EVENT");
+});
+
+test("poster settings are private and survive changes to invitation availability", async () => {
+  const id = await makeEvent(owner.profileId);
+  assert.equal((await getInvitationDesign(id, owner.userId)).design, null);
+  const input = {
+    layout: { label: { text: "Welcome", x: 102 }, qr: { size: 420 }, unknown: true },
+    background: { type: "preset", id: "rose" },
+  };
+  await failsWith(getInvitationDesign(id, other.userId), 403, "NOT_YOUR_EVENT");
+  await failsWith(saveInvitationDesign(id, other.userId, input), 403, "NOT_YOUR_EVENT");
+  const { design } = await saveInvitationDesign(id, owner.userId, input);
+  assert.equal(design.layout.label.x, 100);
+  assert.equal(design.layout.label.text, "Welcome");
+  assert.equal(design.layout.qr.size, 420);
+  assert.equal(design.layout.unknown, undefined);
+  assert.equal(design.background.id, "rose");
+  const event = await Event.findById(id).lean();
+  assert.equal(event.invitation.enabled, true);
+  assert.equal(event.invitation.design, undefined);
+  await Event.findByIdAndUpdate(id, { "invitation.enabled": false });
+  assert.deepEqual((await getInvitationDesign(id, owner.userId)).design, design);
+});
+
+test("only the event's own uploaded image can be reused", async () => {
+  const id = await makeEvent(owner.profileId);
+  const input = { layout: {}, background: { type: "image" } };
+  const url = "https://example.org/poster.png";
+  await failsWith(saveInvitationDesign(id, owner.userId, {}), 400, "INVALID_DESIGN");
+  await saveInvitationDesign(id, owner.userId, input, { uploadedImageUrl: url });
+  input.background.url = url;
+  const { design } = await saveInvitationDesign(id, owner.userId, input);
+  assert.equal(design.background.url, url);
+  input.background.url += "?different";
+  await failsWith(saveInvitationDesign(id, owner.userId, input), 400, "INVALID_DESIGN");
 });
