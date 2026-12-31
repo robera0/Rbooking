@@ -169,8 +169,8 @@ export function normalizeInvitationDesign(input, { uploadedImageUrl } = {}) {
   if (!isObject(input)) {
     throw new InvitationDesignError("Design must be an object");
   }
-  if (input.layout !== undefined && !isObject(input.layout)) {
-    throw new InvitationDesignError("Design layout must be an object");
+  if (!isObject(input.layout) || !["image", "preset"].includes(input.background?.type)) {
+    throw new InvitationDesignError("Choose a layout and background");
   }
 
   const savedLayout = isObject(input.layout) ? input.layout : {};
@@ -204,18 +204,10 @@ export function normalizeInvitationDesign(input, { uploadedImageUrl } = {}) {
 }
 
 export function validateInvitationDesignUpload(input, hasUpload) {
-  // Pre-flight validation before sending a file to Cloudinary. A new file can
-  // supply its URL after upload; an image without a file still needs its saved
-  // or incoming URL to be valid.
-  if (hasUpload) {
-    const copy =
-      isObject(input) && isObject(input.background)
-        ? {
-            ...input,
-            background: { ...input.background, url: "https://upload.pending/" },
-          }
-        : input;
-    return normalizeInvitationDesign(copy);
+  if (hasUpload && input?.background?.type !== "image") {
+    throw new InvitationDesignError("Choose an image background for uploads");
   }
-  return normalizeInvitationDesign(input);
+  return normalizeInvitationDesign(input, {
+    uploadedImageUrl: hasUpload ? "https://upload.pending/" : undefined,
+  });
 }

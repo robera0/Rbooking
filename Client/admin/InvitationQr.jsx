@@ -96,6 +96,7 @@ const bgFromDesign = (background) => {
 const loadImage = (src) =>
   new Promise((resolve, reject) => {
     const img = new Image();
+    img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = src;
@@ -269,7 +270,16 @@ const ColorField = ({ label, value, onChange }) => (
 
 const InvitationQR = () => {
   const { eventId } = useParams();
+  return <InvitationEditor key={eventId} eventId={eventId} />;
+};
+
+const InvitationEditor = ({ eventId }) => {
   const navigate = useNavigate();
+  const revision = useRef(0);
+  const markEdited = () => {
+    revision.current++;
+    setSaveState("idle");
+  };
 
   const layoutStorageKey = `invitation-layout:${eventId}`;
 
@@ -315,29 +325,17 @@ const InvitationQR = () => {
   useEffect(() => {
     let cancelled = false;
 
-    let localLayout = mergeLayout(null);
-    try {
-      const raw = localStorage.getItem(layoutStorageKey);
-      localLayout = mergeLayout(raw ? JSON.parse(raw) : null);
-    } catch {
-      localLayout = mergeLayout(null);
-    }
-
-    setLayout(localLayout);
-    setBg({ type: "preset", id: PRESET_BGS[0].id });
-    setSaveState("idle");
-
     api
       .get(`/api/auth/admin/events/${eventId}/invitation/design`)
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled || revision.current) return;
         const design = res.data?.design;
         if (!design) return;
         setLayout(mergeLayout(design.layout));
         if (design.background) setBg(bgFromDesign(design.background));
       })
       .catch(() => {
-        // Keep the current default if the saved design cannot be loaded.
+        if (!cancelled) toast.error("Could not load the saved design. Showing the local layout.");
       });
 
     return () => {
@@ -346,18 +344,18 @@ const InvitationQR = () => {
   }, [eventId, layoutStorageKey]);
 
   const updateLayer = (key, patch) => {
-    setSaveState("idle");
+    markEdited();
     setLayout((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
   };
 
   const resetLayout = () => {
-    setSaveState("idle");
+    markEdited();
     setLayout(mergeLayout(null));
     toast.success("Layout reset");
   };
 
   const saveDesignMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async ({ layout, bg }) => {
       const design = {
         layout,
         background:
@@ -386,7 +384,8 @@ const InvitationQR = () => {
       setSaveState("saving");
     },
 
-    onSuccess: (data) => {
+    onSuccess: (data, snapshot) => {
+      if (snapshot.revision !== revision.current) return;
       const saved = data?.design;
       if (saved) {
         setLayout(mergeLayout(saved.layout));
@@ -396,7 +395,8 @@ const InvitationQR = () => {
       toast.success("Design saved");
     },
 
-    onError: (err) => {
+    onError: (err, snapshot) => {
+      if (snapshot.revision !== revision.current) return;
       setSaveState("error");
       toast.error(
         err?.response?.data?.message ||
@@ -512,15 +512,15 @@ const InvitationQR = () => {
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please choose an image file");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      toast.error("Choose a JPG, PNG or WebP up to 5 MB");
       return;
     }
 
     const reader = new FileReader();
 
     reader.onload = () => {
-      setSaveState("idle");
+      markEdited();
       setBg({ type: "image", src: reader.result, file });
     };
 
@@ -985,8 +985,8 @@ const InvitationQR = () => {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => saveDesignMutation.mutate()}
-                      disabled={saveState === "saving"}
+                      onClick={() => saveDesignMutation.mutate({ layout, bg, revision: revision.current })}
+                      disabled={saveDesignMutation.isPending}
                       className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-[10px] font-black uppercase tracking-widest transition-colors disabled:opacity-60 ${
                         saveState === "error"
                           ? "border border-red-500/30 bg-red-500/15 text-red-400"
@@ -1065,6 +1065,7 @@ const InvitationQR = () => {
                       <span className={smallLabel}>Text</span>
                       <input
                         className={inputClass}
+                        maxLength={120}
                         value={sel.text}
                         onChange={(e) =>
                           updateLayer(selected, { text: e.target.value })
@@ -1252,7 +1253,7 @@ const InvitationQR = () => {
                           key={preset.id}
                           type="button"
                           onClick={() => {
-                            setSaveState("idle");
+                            markEdited();
                             setBg({ type: "preset", id: preset.id });
                           }}
                           aria-label={`${preset.id} background`}
@@ -1286,7 +1287,7 @@ const InvitationQR = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          setSaveState("idle");
+                          markEdited();
                           setBg({
                             type: "preset",
                             id: PRESET_BGS[0].id,
@@ -1302,7 +1303,7 @@ const InvitationQR = () => {
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       className="hidden"
                       onChange={handleBgUpload}
                     />
@@ -1316,7 +1317,7 @@ const InvitationQR = () => {
                       max={0.8}
                       step={0.05}
                       onChange={(overlay) => {
-                        setSaveState("idle");
+                        markEdited();
                         setLayout((prev) => ({ ...prev, overlay }));
                       }}
                     />

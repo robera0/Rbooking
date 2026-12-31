@@ -210,7 +210,7 @@ const BaseEventSchema = new mongoose.Schema(
     deletedAt: { type: Date, default: null },
     invitation: {
       enabled: { type: Boolean, default: false },
-      design: { type: InvitationDesignSchema, default: null },
+      design: { type: InvitationDesignSchema, default: null, select: false },
     },
     adminId: {
       type: mongoose.Schema.Types.ObjectId,

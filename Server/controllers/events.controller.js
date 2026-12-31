@@ -52,7 +52,6 @@ const URL =
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
-    fs.mkdirSync("uploads", { recursive: true });
     cb(null, "uploads/");
   },
 
@@ -255,7 +254,7 @@ export const createInvitation = catchAsync(async (req, res) => {
     throw error;
   }
 
-  const { invitations, orderId, eventName, design } = created;
+  const { invitations, orderId, eventName } = created;
   const results = await Promise.all(
     invitations.map(async (invitation) => ({
       _id: invitation._id,
@@ -281,7 +280,6 @@ export const createInvitation = catchAsync(async (req, res) => {
     success: true,
     orderId,
     eventName,
-    design: design || null,
     quantity: results.length,
     invitations: results,
   });
@@ -803,10 +801,10 @@ export const updateEvent = catchAsync(async (req, res, next) => {
 
     familyFriendly,
     showAvailability: parseShowAvailability(showAvailability),
-    invitation:
+    "invitation.enabled":
       invitation === undefined
         ? undefined
-        : { enabled: invitation === true || invitation === "true" },
+        : invitation === true || invitation === "true",
   };
 
   // Older clients don't send these fields: leave their music untouched. An
@@ -837,15 +835,6 @@ export const updateEvent = catchAsync(async (req, res, next) => {
   const existingEvent = await EventService.findById(eventId);
   if (!existingEvent || existingEvent.deletedAt) {
     return res.status(404).json({ success: false, message: "Event not found" });
-  }
-
-  // Toggling invitations from the event form must not wipe the saved design.
-  if (updateData.invitation !== undefined) {
-    const existingInvitation =
-      existingEvent.invitation?.toObject?.() ?? existingEvent.invitation;
-    if (existingInvitation?.design) {
-      updateData.invitation.design = existingInvitation.design;
-    }
   }
 
   // Only the organizer who owns the event (or a super admin) may edit it.

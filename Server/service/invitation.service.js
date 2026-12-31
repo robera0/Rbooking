@@ -125,7 +125,6 @@ export async function createGuestInvitations(eventId, userId, input = {}) {
     orderId,
     eventName: event.name,
     eventId: event._id,
-    design: event.invitation?.design || null,
   };
 }
 
@@ -159,7 +158,7 @@ export async function getInvitationDesign(eventId, userId) {
   const event = await assertEventAccess(
     eventId,
     userId,
-    "name adminId invitation deletedAt",
+    "name adminId invitation.design deletedAt",
   );
   const saved = event.invitation?.design;
   return {
@@ -176,7 +175,11 @@ export async function saveInvitationDesign(
   input,
   { uploadedImageUrl } = {},
 ) {
-  await assertEventAccess(eventId, userId, "adminId deletedAt");
+  const event = await assertEventAccess(eventId, userId, "adminId deletedAt invitation.design");
+  if (input?.background?.type === "image" && !uploadedImageUrl &&
+      (!input.background.url || input.background.url !== event.invitation?.design?.background?.url)) {
+    throw new InvitationError(400, "INVALID_DESIGN", "Upload a new background or keep this event’s saved image");
+  }
 
   let design;
   try {
@@ -188,12 +191,12 @@ export async function saveInvitationDesign(
     throw error;
   }
 
-  const saved = await Event.findByIdAndUpdate(
-    eventId,
+  const saved = await Event.findOneAndUpdate(
+    { _id: eventId, adminId: event.adminId, deletedAt: null },
     { $set: { "invitation.design": design } },
     { new: true, runValidators: true },
   )
-    .select("name invitation")
+    .select("name invitation.design")
     .lean();
 
   if (!saved) {

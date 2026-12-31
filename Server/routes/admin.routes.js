@@ -1,3 +1,4 @@
+import { singleImage } from "../utils/imageUpload.js";
 import express from "express";
 import {
   getAdminProfile,
@@ -112,7 +113,7 @@ adminRouter.put(
   "/events/:eventId/invitation/design",
   authenticateTokenMiddleware,
   adminOnly,
-  upload.single("backgroundImage"),
+  singleImage("backgroundImage"),
   saveInvitationDesign,
 );
 // eventRouter.js
