@@ -3,33 +3,32 @@ import { useEffect, useState } from "react";
 import SideBar from "./SideBar";
 import Header from "./Header";
 import { eventService } from "../src/Context/ApiEvent";
+import LostConnection from "../src/components/LostConnection";
 import { AnimatePresence, motion } from "framer-motion";
 
 const Home = () => {
-  const { user, usererror, isUserFetching } = eventService();
+  const { user, usererror, userLost, isUserFetching } = eventService();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    if (isUserFetching) return;
-    
+    if (isUserFetching || userLost) return;
+
     // If there's an auth error or the user is loaded but NOT an admin, redirect.
     if (usererror || (user && user.role !== "admin" && user.role !== "club_owner")) {
       navigate("/");
     }
-  }, [user, usererror, isUserFetching, navigate]);
+  }, [user, usererror, userLost, isUserFetching, navigate]);
 
   // Club owners only get the club pages, not the organizer tools.
   useEffect(() => {
     if (user?.role !== "club_owner") return;
-    const allowed =
-      pathname === "/admin/home" ||
-      pathname.startsWith("/admin/club") ||
-      pathname === "/admin/profile" ||
-      pathname === "/admin/payment-settings";
+    const allowed = pathname.startsWith("/admin/club");
     if (!allowed) navigate("/admin/club/floor", { replace: true });
   }, [user, pathname, navigate]);
+
+  if (userLost) return <LostConnection />;
 
   // Optionally show a blank screen or a loader while validating user
   if (isUserFetching || (!user && !usererror)) {

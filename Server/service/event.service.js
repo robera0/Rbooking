@@ -1,14 +1,37 @@
 import { Event } from "../models/events.model.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
 
+const isType = (type) => typeof type === "string" && Object.hasOwn(Event.discriminators, type);
+
+// Older copies of the edit page may send "" or "undefined" here. Such a value
+// is left out, so it cannot stop the rest of the event from being saved.
+const USABLE = {
+  familyFriendly: (value) => /^(true|false)$/.test(String(value)),
+  durationDays: (value) => value !== "" && Number.isFinite(Number(value)),
+  artist: (value) => value !== null && typeof value === "object" && !Array.isArray(value),
+  category: (value) => typeof value === "string" && value !== "",
+};
+const usable = (data) =>
+  Object.fromEntries(Object.entries(data).filter(([name, value]) => !Object.hasOwn(USABLE, name) || USABLE[name](value)));
+
+const knownType = async (id, wanted) => {
+  if (isType(wanted)) return wanted;
+  const stored = (await Event.findById(id).select("type").lean())?.type;
+  return isType(stored) ? stored : undefined;
+};
+
 class EventService {
   static async create(eventData) {
     return await Event.create(eventData);
   }
 
   static async findByIdAndUpdate(id, eventData) {
-    return await Event.findByIdAndUpdate(id, eventData, {
+    const type = await knownType(id, eventData.type);
+    // Without the type Mongoose silently drops the fields only that type has
+    // (genre, stages, category), and any change of the type itself.
+    return await Event.findByIdAndUpdate(id, { ...usable(eventData), ...(type && { type }) }, {
       new: true,
+      overwriteDiscriminatorKey: true,
     });
   }
 

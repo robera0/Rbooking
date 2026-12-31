@@ -1,3 +1,6 @@
+import { endTelegramAccess } from "../service/telegramAccount.service.js";
+import { endAppSessions } from "../service/appSession.service.js";
+import { emailProblem, passwordProblem } from "../utils/credentials.js";
 import mongoose from "mongoose";
 import { UserModel } from "../models/user.model.js";
 import bcrypt from "bcrypt";
@@ -26,7 +29,19 @@ export const updateUser = catchAsync(async (req, res, next) => {
     ),
   );
 
+  if (updates.email !== undefined) {
+    const problem = emailProblem(updates.email);
+    if (problem) return res.status(400).json({ message: problem });
+    updates.email = updates.email.trim();
+    const owner = await UserService.findByEmail(updates.email);
+    if (owner && String(owner._id) !== String(userId)) {
+      return res.status(409).json({ message: "Email already exists" });
+    }
+  }
+
   if (updates.password) {
+    const problem = passwordProblem(updates.password);
+    if (problem) return res.status(400).json({ message: problem });
     if (!currentPass) {
       return res
         .status(400)
@@ -53,6 +68,10 @@ export const updateUser = catchAsync(async (req, res, next) => {
   }
 
   const updatedUser = await UserService.findByIdAndUpdate(userId, updates);
+  if (updates.password) {
+    await endAppSessions(userId);
+    await endTelegramAccess(userId);
+  }
 
   return res.status(200).json({
     success: true,

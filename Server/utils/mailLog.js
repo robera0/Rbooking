@@ -13,6 +13,12 @@ export const maskEmail = (email) => {
   return domain ? `${name.slice(0, 2)}***@${domain}` : "(not an email)";
 };
 
+/** The full address, for the super admin. Anything else typed there is left out. */
+export const plainEmail = (email) => {
+  const text = String(email ?? "").trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) ? text : "(not an email)";
+};
+
 /** The mail settings in use, with secrets reported only as present or missing. */
 export const mailSettingsSummary = (env = process.env) => ({
   server: env.SMTP_HOST?.trim() || "gmail (SMTP_HOST not set)",

@@ -74,3 +74,37 @@ test("when the profile step fails, no user is left behind and the email stays fr
   const retry = await register(body());
   assert.equal(retry.statusCode, 201);
 });
+
+const TELEBIRR = { provider: "Telebirr", accountNumber: "0911000000", receiverName: "Reg Test" };
+const CBE = { provider: "CBE", accountNumber: "1000 2000 30004", receiverName: "Reg Test " };
+const withMethods = (...methods) => register(body({ paymentMethods: JSON.stringify(methods) }));
+
+test("CBE can be added next to Telebirr, as the form offers", async () => {
+  const res = await withMethods(CBE, TELEBIRR);
+  assert.equal(res.statusCode, 201);
+  const { paymentMethods } = await AdminProfile.findOne({ email: "reg-test@example.com" }).lean();
+  const saved = paymentMethods.map(({ provider, accountNumber, receiverName }) => ({ provider, accountNumber, receiverName }));
+  assert.deepEqual(saved, [
+    { provider: "CBE", accountNumber: "1000200030004", receiverName: "Reg Test" },
+    { provider: "Telebirr", accountNumber: "0911000000", receiverName: "Reg" },
+  ]);
+});
+
+test("a sign-up without Telebirr, or with an account that cannot work, says why", async () => {
+  const cases = [
+    [[], "A Telebirr payment method is required to register"],
+    [[CBE], "A Telebirr payment method is required to register"],
+    [[TELEBIRR, { ...CBE, accountNumber: "123" }], "A CBE account number has 13 digits"],
+    [[TELEBIRR, { ...CBE, provider: "MPSA" }], "Only Telebirr and CBE are supported as payment providers"],
+  ];
+  for (const [methods, message] of cases) {
+    const res = await withMethods(...methods);
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.body.message, message);
+  }
+  for (const paymentMethods of ["not json", "{}", "[null]", undefined]) {
+    const res = await register(body({ paymentMethods }));
+    assert.equal(res.statusCode, 400);
+  }
+  assert.equal(await UserModel.countDocuments({}), 0);
+});

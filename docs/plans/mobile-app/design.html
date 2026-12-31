@@ -1,0 +1,75 @@
+<!DOCTYPE html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}body{background:#2a2d31;font:16px/1.4 Onest,sans-serif;color:#fff;display:flex;flex-wrap:wrap;gap:36px;padding:36px;width:1360px}
+.ph{width:393px;height:852px;background:#121417;border-radius:46px;overflow:hidden;position:relative;flex:none}
+.st{height:54px;display:flex;justify-content:space-between;align-items:center;padding:8px 32px 0;font-weight:600;font-size:16px;position:relative;z-index:3}
+button,.btn{font:inherit;color:inherit;border:0;background:none}
+.tabs{position:absolute;inset:auto 0 0;height:82px;background:#121417;border-top:1px solid #26292d;display:flex;padding:9px 20px 0}
+.tabs div{flex:1;text-align:center;font-size:11.5px;font-weight:500;color:#8b9098}.tabs svg{display:block;margin:0 auto 3px}.tabs .on{color:#fff}.tabs .on svg{color:#ff7a00}
+svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.m{color:#9ca3af}
+/* home */
+.hd{display:flex;align-items:center;justify-content:space-between;padding:6px 20px 0}.hd img{height:30px}
+.days{display:flex;padding:14px 12px 0;gap:0}.days div{flex:1;text-align:center;font-size:12.5px;color:#8b9098;padding:8px 0 10px;border-radius:14px;position:relative}
+.days b{display:block;font-size:20px;font-weight:600;color:#fff;margin-top:2px;font-variant-numeric:tabular-nums}.days .on{background:#fff;color:#4a4f57}.days .on b{color:#121417}.days .no b{color:#5b6068}
+.days i{position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:9px;background:#ff7a00}
+.t{font-size:28px;font-weight:700;letter-spacing:-.025em;padding:20px 20px 12px;line-height:1.1}
+.rail{display:flex;gap:12px;padding:0 20px;overflow:hidden}.rail>div{flex:none;width:262px}.rail img{width:262px;height:328px;object-fit:cover;border-radius:10px;display:block}
+.rail h3{font-size:18px;font-weight:600;letter-spacing:-.01em;margin-top:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rail p{font-size:14.5px;color:#9ca3af}
+.rail p span{color:#fff;font-weight:600}
+.lst{padding:0 20px}.lr{display:grid;grid-template-columns:44px 1fr 62px;gap:14px;padding:14px 0;border-top:1px solid #26292d;align-items:start}
+.lr .d{text-align:left;font-size:12.5px;color:#8b9098;line-height:1.2}.lr .d b{display:block;font-size:25px;color:#fff;font-weight:600;letter-spacing:-.02em}
+.lr h4{font-size:16.5px;font-weight:600;line-height:1.25}.lr p{font-size:14px;color:#9ca3af}.lr img{width:62px;height:76px;object-fit:cover;border-radius:6px}
+/* event */
+.hero{position:absolute;inset:0 0 auto;height:393px}.hero img{width:100%;height:100%;object-fit:cover}.hero:after{content:"";position:absolute;inset:0 0 auto;height:110px;background:linear-gradient(#121417aa,#12141700)}
+.rb{width:42px;height:42px;border-radius:50%;background:#121417cc;display:grid;place-items:center}
+.ev{position:absolute;inset:413px 0 0;padding:0 20px}.ev h1{font-size:33px;line-height:1.05;letter-spacing:-.03em;font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;margin-top:18px;border-top:1px solid #2c3035;border-bottom:1px solid #2c3035}.two div{padding:13px 0;font-size:14px;color:#9ca3af}.two div+div{border-left:1px solid #2c3035;padding-left:16px}.two b{display:block;font-size:16.5px;font-weight:600;color:#fff}
+.tr{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #26292d;font-size:16.5px;font-weight:600}.tr small{display:block;font-size:13.5px;font-weight:400;color:#9ca3af}
+.stp{display:flex;align-items:center;gap:16px;font-variant-numeric:tabular-nums}.stp span{width:38px;height:38px;border-radius:50%;background:#26292d;display:grid;place-items:center;font-size:21px;font-weight:400}.stp .p{background:#fff;color:#121417}
+.buy{position:absolute;inset:auto 0 0;padding:14px 20px 34px;background:#1c1f22;display:flex;align-items:center;justify-content:space-between}.buy b{font-size:21px;font-weight:700;letter-spacing:-.02em;display:block;line-height:1.15}.buy small{font-size:13.5px;color:#9ca3af}
+.cta{background:#ff7a00;color:#121417;font-weight:700;font-size:17px;padding:15px 30px;border-radius:14px}
+/* ticket */
+.paper{background:#f4f4f5;color:#17191c;margin:12px 20px 0;border-radius:14px;position:relative}
+.paper .pic{height:190px;overflow:hidden;border-radius:14px 14px 0 0}.paper .pic img{width:100%;height:100%;object-fit:cover}
+.paper h2{font-size:27px;line-height:1.08;letter-spacing:-.03em;font-weight:700}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:14px;font-size:13.5px;color:#5b6068}.g b{display:block;color:#17191c;font-size:16px;font-weight:600}
+.perf{height:26px;position:relative;margin:0 13px;display:flex;align-items:center}.perf:before{content:"";flex:1;border-top:2px dashed #c3c6cb}.perf i{position:absolute;width:26px;height:26px;border-radius:50%;background:#121417}.perf i:first-child{left:-26px}.perf i:last-child{right:-26px}
+.qr{width:218px;height:218px;margin:2px auto 0;display:block}
+/* wallet */
+.w{position:absolute;left:20px;right:20px;height:260px;border-radius:14px;background:#f4f4f5;color:#17191c;overflow:hidden;border-top:1px solid #121417;box-shadow:0 -1px 0 1px #121417}.w .in{display:flex;gap:14px;padding:14px}.w img{width:62px;height:76px;object-fit:cover;border-radius:6px}.w h4{font-size:18px;line-height:1.2;letter-spacing:-.01em;font-weight:700}.w p{font-size:14px;color:#5b6068}
+/* organizer */
+.big{font-size:52px;letter-spacing:-.045em;font-weight:700;line-height:1}
+.bar{height:10px;border-radius:3px;background:#26292d;overflow:hidden;margin-top:9px}.bar i{display:block;height:100%;background:#ff7a00}
+.tier{padding:14px 0;border-top:1px solid #26292d}.tier div:first-child{display:flex;justify-content:space-between;font-weight:600;font-size:16px}.tier span{color:#9ca3af;font-weight:400}
+</style>
+<div class="ph"><div class="st"><span>9:41</span><span></span></div>
+<div class="hd"><img src="P_logo.svg"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></div>
+<div class="days"><div class="no">Fri<b>25</b></div><div class="on">Sat<b>26</b><i></i></div><div class="no">Sun<b>27</b></div><div class="no">Mon<b>28</b></div><div>Tue<b>29</b><i></i></div><div class="no">Wed<b>30</b></div><div class="no">Thu<b>31</b></div></div>
+<div class="t">Tomorrow</div>
+<div class="rail"><div><img src="POSTER/3.jpg"><h3>ቴስታ | taste.a</h3><p>Jackros Apartment</p></div><div><img src="POSTER/9.jpg"><h3>JA christmas fest</h3><p>Bole up town</p></div></div>
+<div class="t" style="font-size:20px;padding-top:24px">Coming up</div>
+<div class="lst"><div class="lr"><div class="d"><b>29</b>Dec</div><div><h4>Hilm Open Air Cinema</h4><p>6 kilo Dako restaurant</p></div><img src="POSTER/0.jpg"></div></div>
+<div class="tabs"><div class="on"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Events</div><div><svg viewBox="0 0 24 24"><path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6zM14 6v12"/></svg>Tickets</div><div><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</div></div></div>
+
+<div class="ph"><div class="hero"><img src="POSTER/1.jpg"></div><div class="st"><span>9:41</span></div>
+<div style="display:flex;justify-content:space-between;padding:6px 20px;position:relative;z-index:3"><span class="rb"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></span><span class="rb"><svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></span></div>
+<div class="ev"><h1>Bole fest</h1><div class="two"><div><b>Sat 9 January</b>2:00 PM</div><div><b>Nova afterhour</b>Open map</div></div>
+<div class="tr"><div>Regular<small>42 left</small></div><div class="stp"><span>−</span>2<span class="p">+</span></div></div><div class="tr"><div>VIP<small>8 left</small></div><div>1,200 Birr</div></div></div>
+<div class="buy"><div><b>1,000 Birr</b><small>2 Regular tickets</small></div><div class="cta">Buy tickets</div></div></div>
+
+<div class="ph"><div class="st"><span>9:41</span></div><div class="hd" style="padding-bottom:4px"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg><b style="font-weight:600">Ticket</b><svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></div>
+<div class="paper"><div class="pic"><img src="POSTER/1.jpg"></div><div style="padding:18px 20px 12px"><h2>Bole fest</h2><div class="g"><div>Date<b>Sat 9 January</b></div><div>Doors<b>2:00 PM</b></div><div>Place<b>Nova afterhour</b></div><div>Ticket<b>2 × Regular</b></div></div></div><div class="perf"><i></i><i></i></div><div style="padding:10px 0 20px;text-align:center"><div id="q" class="qr"></div><p style="margin-top:12px;font-weight:600">Lets in 2 people</p></div></div></div>
+
+<div class="ph"><div class="st"><span>9:41</span></div><div class="t" style="padding-top:10px">Your tickets</div>
+<div class="w" style="top:118px"><div class="in"><img src="POSTER/3.jpg"><div><h4>ቴስታ | taste.a</h4><p>Tomorrow, 4:00 PM</p><p>1 × Regular</p></div></div></div>
+<div class="w" style="top:222px"><div class="in"><img src="POSTER/0.jpg"><div><h4>Hilm Open Air Cinema</h4><p>Tue 29 December, 6:30 PM</p><p>2 × Early bird</p></div></div></div>
+<div class="w" style="top:326px;height:300px"><div class="in"><img src="POSTER/1.jpg"><div><h4>Bole fest</h4><p>Sat 9 January, 2:00 PM</p><p>2 × Regular</p></div></div></div>
+<div style="position:absolute;top:432px;left:0;right:0;bottom:82px;background:#121417;padding:22px 20px"><h4 style="font-size:20px;letter-spacing:-.02em;font-weight:700">Past events</h4><div class="lr" style="margin-top:10px"><div class="d"><b>17</b>Dec</div><div><h4>Aura__et</h4><p>Effoy pizza rooftop</p></div><img src="POSTER/8.jpg"></div></div>
+<div class="tabs"><div><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Events</div><div class="on"><svg viewBox="0 0 24 24"><path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6zM14 6v12"/></svg>Tickets</div><div><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</div></div></div>
+
+<div class="ph"><div class="st"><span>9:41</span></div><div class="hd"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg><b style="font-weight:600;color:#ff9a3d">Edit</b></div><div style="padding:18px 20px 0"><div style="display:flex;gap:14px;align-items:center"><img src="POSTER/1.jpg" style="width:52px;height:64px;object-fit:cover;border-radius:6px"><div><h4 style="font-size:20px;letter-spacing:-.02em">Bole fest</h4><p class="m" style="font-size:14.5px">Sat 9 January, 2:00 PM</p></div></div>
+<div class="big" style="margin-top:30px">64,500</div><p class="m" style="margin:6px 0 26px">Birr from 118 tickets</p>
+<div class="tier"><div>Regular<span>96 of 200</span></div><div class="bar"><i style="width:48%"></i></div></div><div class="tier"><div>VIP<span>22 of 30</span></div><div class="bar"><i style="width:73%"></i></div></div><div class="tier"><div>At the door<span>0 of 118 in</span></div><div class="bar"></div></div></div>
+<div class="buy" style="gap:12px;background:#121417"><div class="cta" style="background:#26292d;color:#fff;font-weight:600;flex:1;text-align:center">Share</div><div class="cta" style="flex:1.6;text-align:center">Scan tickets</div></div></div>
+<script type="module">let s=7,n=25,h='';const r=()=>(s=(s*16807)%2147483647)/2147483647;const f=(x,y)=>[[0,0],[18,0],[0,18]].some(([a,b])=>x>=a-1&&x<a+8&&y>=b-1&&y<b+8);for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(!f(x,y)&&r()>.5)h+=`<rect x="${x}" y="${y}" width="1.03" height="1.03"/>`;for(const[a,b]of[[0,0],[18,0],[0,18]])h+=`<path d="M${a} ${b}h7v7h-7zM${a+1} ${b+1}v5h5v-5zM${a+2} ${b+2}h3v3h-3z" fill-rule="evenodd"/>`;q.innerHTML=`<svg viewBox="0 0 25 25" style="width:218px;height:218px;fill:#17191c;stroke:none">${h}</svg>`</script>

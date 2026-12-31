@@ -1,4 +1,5 @@
 import axios from "axios";
+import { axiosDone, axiosFailed, axiosGaveUp, axiosStart, willRefresh } from "../../insights/apiHooks.js";
 
 // Hosting is now cPanel: the frontend (paysso.et) and backend
 // (api.paysso.et) are separate subdomains, not separate sites, so there's
@@ -13,6 +14,10 @@ const api = axios.create({
   withCredentials: true,
 });
 
+// Counted before the token refresh below, so a retry is one attempt.
+api.interceptors.request.use(axiosStart);
+api.interceptors.response.use(axiosDone, axiosFailed);
+
 api.interceptors.response.use(
   (response) => {
     return response;
@@ -20,13 +25,7 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (
-      error.response &&
-      error.response.status === 401 &&
-      !originalRequest._retry &&
-      !originalRequest.url.includes("/api/auth/login") &&
-      !originalRequest.url.includes("/api/auth/tokens")
-    ) {
+    if (willRefresh(error)) {
       originalRequest._retry = true;
 
       try {
@@ -38,6 +37,7 @@ api.interceptors.response.use(
 
         return api(originalRequest);
       } catch (refreshError) {
+        axiosGaveUp(error);
         return Promise.reject(refreshError);
       }
     }

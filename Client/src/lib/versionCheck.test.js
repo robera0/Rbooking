@@ -84,3 +84,9 @@ test("typed text blocks the automatic reload; empty fields and boxes do not", ()
   assert.equal(hasTypedInput(page([{ type: "text", value: "  " }, { type: "checkbox", value: "on" }])), false);
   assert.equal(hasTypedInput(page([])), false);
 });
+
+test("the website's own script is found now that it is called main-", () => {
+  const html = '<script type="module" crossorigin src="/assets/main-DczwRtHs.js"></script>';
+  assert.equal(bundleFromHtml(html), "/assets/main-DczwRtHs.js");
+  assert.equal(isStale("/assets/main-DczwRtHs.js", bundleFromHtml('<script src="/assets/main-BRyysth0.js">')), true);
+});

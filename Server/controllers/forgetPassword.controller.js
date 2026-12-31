@@ -1,6 +1,6 @@
 import catchAsync from "../errors/catchAsync.js";
 import { sendPasswordResetEmail } from "../utils/sendEmail.js";
-import { mailLog, maskEmail } from "../utils/mailLog.js";
+import { mailLog, plainEmail } from "../utils/mailLog.js";
 import {
   requestPasswordReset,
   resetPasswordWithToken,
@@ -18,7 +18,7 @@ export const verifyEmail = catchAsync(async (req, res) => {
     send: sendPasswordResetEmail,
     clientUrl: getClientUrl(),
     // Only the log learns why nothing was sent; the page answers the same way.
-    skipped: (reason, email) => mailLog(`NOT_SENT ${reason}`, { to: maskEmail(email) }),
+    skipped: (reason, email) => mailLog(`NOT_SENT ${reason}`, { email: plainEmail(email) }),
   });
 
   if (result.error) {

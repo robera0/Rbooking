@@ -2,6 +2,12 @@
   RewriteEngine On
   RewriteBase /
 
+  # www served a second copy of the site: send it to paysso.et. .well-known is
+  # left alone, because certificate checks read it.
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
   # Force HTTPS: the site currently serves http://paysso.et directly with
   # a 200 instead of redirecting, so any visit that lands on plain http
   # (an old link, a bookmark, a browser defaulting to http on a bare
@@ -10,6 +16,37 @@
   # before the SPA fallback rule below.
   RewriteCond %{HTTPS} off
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # A missing build file must be a real "not found", not the home page, so an
+  # open tab from before an upload knows to reload itself.
+  RewriteRule ^assets/ - [L]
+
+  # Search engines and link previews. SAFETY SWITCH: the PHP rules work only
+  # when the file seo/on.txt exists. Open seo/check.php first, and create it only
+  # when that page says OK: without PHP the source would be shown instead.
+  # Until then there is no sitemap, and the home page must not pose as one.
+  RewriteCond %{DOCUMENT_ROOT}/seo/on.txt !-f
+  RewriteRule ^sitemap\.xml$ - [R=404,L]
+
+  # Signed-in and personal pages stay as they are, marked "do not list".
+  RewriteCond %{DOCUMENT_ROOT}/seo/on.txt -f
+  RewriteRule ^(login|sign_up|forgot-password|reset-password|tickets_home|account|admin|superadmin|google-auth|complete-profile|club|dashboard)(/|$) - [NC,E=PAYSSO_NOINDEX:1]
+  RewriteCond %{DOCUMENT_ROOT}/seo/on.txt -f
+  RewriteRule ^telegram\.html$ - [E=PAYSSO_NOINDEX:1]
+
+  RewriteCond %{DOCUMENT_ROOT}/seo/on.txt -f
+  RewriteRule ^sitemap\.xml$ seo/sitemap.php [L]
+
+  # Public pages get their own title and preview tags.
+  RewriteCond %{DOCUMENT_ROOT}/seo/on.txt -f
+  RewriteRule ^(event|events/[^/]+(/tickets/[^/]+)?|organizers/[^/]+|venues|contact|event_sports|termsAndConditions)?/?$ seo/page.php [NC,L]
+
+  # Any other address that is not a file or a page of the app: a real "not found".
+  RewriteCond %{DOCUMENT_ROOT}/seo/on.txt -f
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_URI} !^/(assets|api|seo|\.well-known)(/|$)
+  RewriteRule !^(login|sign_up|forgot-password|reset-password|tickets_home|account|admin|superadmin|google-auth|complete-profile|club|dashboard)(/|$) seo/page.php [NC,L]
 
   # SPA client-side routing fallback: serve index.html for any request that
   # doesn't match a real file/directory, so routes like /login or
@@ -22,18 +59,26 @@
 </IfModule>
 
 # Caching rules. The page (index.html) must always be re-checked, so a deploy
-# reaches phones and PCs straight away. The built script and style files (index-XXXX.js/.css)
-# have a new name every build, so they can be kept for a year. Without this, browsers keep an old
+# reaches phones and PCs straight away. The built script and style files (name-XXXXXXXX.js/.css)
+# get a new name whenever they change, so they can be kept for a year. Without this, browsers keep an old
 # index.html for hours and run the old site against the new server, which
 # shows "Something went wrong" until a hard refresh.
 <IfModule mod_headers.c>
+  # Set by the rules above. The second name is what Apache calls it after
+  # sending an app address to index.html.
+  Header set X-Robots-Tag "noindex" env=PAYSSO_NOINDEX
+  Header set X-Robots-Tag "noindex" env=REDIRECT_PAYSSO_NOINDEX
   <FilesMatch "\.html$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
   <FilesMatch "^_redirects$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  <FilesMatch "^index-[A-Za-z0-9_-]+\.(js|css)$">
+  <FilesMatch "-[A-Za-z0-9_-]{8}\.(js|css)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  # Pictures and the login video rarely change: keep them for a week.
+  <FilesMatch "\.(jpg|jpeg|png|webp|svg|ico|mp4|JPG)$">
+    Header set Cache-Control "public, max-age=604800"
   </FilesMatch>
 </IfModule>

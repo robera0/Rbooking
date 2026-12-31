@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useService } from "../src/Context/ServiceContext";
 import api from "../src/Context/api/api.config";
 import toast from "react-hot-toast";
+import { filledIn } from "@/lib/filledIn";
 
 const LoginPage = () => {
   const [email, setEmail] = useState("");
@@ -50,7 +51,7 @@ const LoginPage = () => {
           className="space-y-8 px-6 sm:pl-14 sm:pr-8"
           onSubmit={(e) => {
             e.preventDefault();
-            loginMutation.mutate({ email, password });
+            loginMutation.mutate(filledIn(e.currentTarget, { email, password }));
           }}
         >
           {/* Email */}

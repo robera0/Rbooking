@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/P_logo.svg" />
+    <title>Paysso</title>
+    <!-- Deferred, so a slow connection shows "Loading" and not a blank page.
+         It still runs before main.jsx: both wait for the page, in this order. -->
+    <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+    <meta name="theme-color" content="#121417" />
+    <style>
+      body { margin: 0; background: #121417; }
+      .starting { margin: 40vh 0 0; text-align: center; font: 16px system-ui, sans-serif; color: #9ca3af; }
+    </style>
+  </head>
+  <body>
+    <div id="root"><p class="starting" role="status">Loading… · በመጫን ላይ…</p></div>
+    <script type="module" src="/telegram/main.jsx"></script>
+  </body>
+</html>

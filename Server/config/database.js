@@ -1,19 +1,20 @@
 import mongoose from "mongoose";
 import dotenv from "dotenv";
+import { connectWithRetry } from "../utils/connectWithRetry.js";
 
 dotenv.config();
 const MONGO_URL = process.env.NEW_MONGO || process.env.LOCAL_MONGO;
-console.log("MONGO_URI:", MONGO_URL);
+
+// The address holds the database password, so it is never printed.
+const OPTIONS = {
+  serverSelectionTimeoutMS: 10_000,
+  socketTimeoutMS: 45_000,
+  maxPoolSize: 20,
+};
 
 const connectDB = async () => {
-  try {
-    await mongoose.connect(`${MONGO_URL}`);
-    console.log("DB NAME:", mongoose.connection.name);
-    console.log("DB HOST:", mongoose.connection.host);
-    console.log("MongoDB connected");
-  } catch (error) {
-    console.error("MongoDB connection error:", error);
-  }
+  await connectWithRetry(() => mongoose.connect(`${MONGO_URL}`, OPTIONS));
+  console.log(`MongoDB connected: ${mongoose.connection.name}`);
 };
 
 export default connectDB;

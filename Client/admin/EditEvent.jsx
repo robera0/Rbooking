@@ -17,6 +17,8 @@ import {
   ticketProblems,
 } from "@/lib/eventForm";
 import { spotifyFieldsFromLink } from "@/lib/spotify";
+import { clockLabel } from "@/lib/timeFormat";
+import { useTimeFormat } from "@/lib/useTimeFormat";
 import { EMPTY_FORM_SETTINGS, formProblem } from "@/lib/registrationForm";
 
 // An event can carry switched-off leftovers with the same name as a live
@@ -92,6 +94,7 @@ const initialForm = (eventData) => {
 const toneBtn = "flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[13px] font-extrabold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50";
 
 const EditEvent = () => {
+  useTimeFormat();
   const { eventId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -142,7 +145,7 @@ const EditEvent = () => {
 
   const originalStart = ev?.dates?.postponedFrom?.localDate ? ev.dates.postponedFrom : ev?.dates?.start;
   const originalDateLabel = originalStart?.localDate
-    ? `${originalStart.localDate}${originalStart.localTime ? ` ${originalStart.localTime.slice(0, 5)}` : ""}`
+    ? `${originalStart.localDate}${originalStart.localTime ? ` ${clockLabel(originalStart.localTime)}` : ""}`
     : "";
 
   const dateTbd = form.postponed && form.dateTbd;

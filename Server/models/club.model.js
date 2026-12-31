@@ -20,6 +20,8 @@ const clubSchema = new mongoose.Schema(
     },
     name: { type: String, required: true, trim: true },
     description: String,
+    vibe: { type: String, trim: true, maxlength: 80 }, // "Live jazz · Rooftop"
+    dressCode: { type: String, trim: true, maxlength: 120 },
     coverPage: String,
     address: {
       country: String,

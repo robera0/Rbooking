@@ -7,6 +7,9 @@ import { toast } from "react-hot-toast";
 import { useService } from "@/Context/ServiceContext";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import api from "../src/Context/api/api.config";
+import { tx } from "@/i18n";
+import { eventService } from "@/Context/ApiEvent";
+import { readReturn, takeReturn } from "@/lib/returnTo";
 
 const inputStyle = {
   background: "rgba(255,255,255,0.05)",
@@ -67,16 +70,22 @@ const CompleteProfile = () => {
   const queryClient = useQueryClient();
   const { setIsLoggedIn } = useService();
 
-  const [formData, setFormData] = useState({
-    fullName: "",
-    phoneNumber: "",
-    city: "",
+  const { userProfile } = eventService();
+  const [buying] = useState(() => readReturn().startsWith("/events/"));
+  const [typed, setTyped] = useState({});
+  // Google already told us the name.
+  const formData = {
+    fullName: userProfile?.user?.fullName ?? "",
+    phoneNumber: userProfile?.user?.phone ?? "",
+    city: userProfile?.user?.address ?? "",
     dateOfBirth: "",
-  });
+    ...typed,
+  };
+  const goOn = () => navigate(takeReturn() || "/", { replace: true });
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({
+    setTyped((prev) => ({
       ...prev,
       [name]: value,
     }));
@@ -88,11 +97,11 @@ const CompleteProfile = () => {
       return res.data;
     },
     onSuccess: () => {
-      toast.success("Profile Completed Successfully!");
+      toast.success(tx("Profile Completed Successfully!"));
       setIsLoggedIn(true);
       queryClient.invalidateQueries({ queryKey: ["user"] });
       queryClient.invalidateQueries({ queryKey: ["userProfile"] });
-      setTimeout(() => navigate("/"), 1500);
+      goOn();
     },
     onError: (error) => {
       toast.error(getFriendlyErrorMessage(error));
@@ -102,7 +111,7 @@ const CompleteProfile = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formData.fullName || !formData.phoneNumber || !formData.city) {
-      return toast.error("Please fill all required fields");
+      return toast.error(tx("Please fill all required fields"));
     }
     completeProfileMutation.mutate(formData);
   };
@@ -135,17 +144,17 @@ const CompleteProfile = () => {
             <LayoutDashboard className="w-8 h-8 text-[#FF7A00]" />
           </div>
           <h1 className="text-2xl font-black text-white">
-            Complete Your Profile
+            {tx("Complete Your Profile")}
           </h1>
           <p className="text-[13px]" style={{ color: "rgba(255,255,255,0.4)" }}>
-            Please provide a few details to finish setting up your account.
+            {tx("Please provide a few details to finish setting up your account.")}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-6">
           <div className="grid grid-cols-1 gap-5">
             <div>
-              <Label>Full Name *</Label>
+              <Label>{tx("Full Name *")}</Label>
               <FieldInput
                 icon={User}
                 name="fullName"
@@ -157,7 +166,7 @@ const CompleteProfile = () => {
             </div>
 
             <div>
-              <Label>Phone Number *</Label>
+              <Label>{tx("Phone Number *")}</Label>
               <FieldInput
                 icon={Phone}
                 type="tel"
@@ -170,19 +179,19 @@ const CompleteProfile = () => {
             </div>
 
             <div>
-              <Label>City *</Label>
+              <Label>{tx("City *")}</Label>
               <FieldInput
                 icon={MapPin}
                 name="city"
                 value={formData.city}
                 onChange={handleChange}
-                placeholder="Addis Ababa"
+                placeholder={tx("Addis Ababa")}
                 required
               />
             </div>
 
             <div>
-              <Label>Date of Birth (Optional)</Label>
+              <Label>{tx("Date of Birth (Optional)")}</Label>
               <FieldInput
                 icon={Calendar}
                 type="date"
@@ -194,7 +203,7 @@ const CompleteProfile = () => {
             </div>
           </div>
 
-          <div className="flex justify-center mt-4">
+          <div className="flex flex-col items-center gap-2 mt-4">
             <button
               type="submit"
               disabled={completeProfileMutation.isPending}
@@ -213,8 +222,11 @@ const CompleteProfile = () => {
                   }}
                 />
               ) : (
-                "Complete Profile"
+                tx("Complete Profile")
               )}
+            </button>
+            <button type="button" data-track="skip-profile" onClick={goOn} className="min-h-11 px-4 text-sm font-semibold text-white/60 hover:text-white">
+              {buying ? tx("Skip and go back to the event") : tx("Skip for now")}
             </button>
           </div>
         </form>

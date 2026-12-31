@@ -44,8 +44,8 @@ test("adds https when the scheme is missing", () => {
 });
 
 test("keeps the query string and a trailing slash path", () => {
-  assert.equal(cleanReceiptUrl("https://x.et/r/ABC?id=5."), "https://x.et/r/ABC?id=5");
-  assert.equal(cleanReceiptUrl("https://x.et/r/ABC/"), "https://x.et/r/ABC/");
+  assert.equal(cleanReceiptUrl("https://transactioninfo.ethiotelecom.et/r/ABC?id=5."), "https://transactioninfo.ethiotelecom.et/r/ABC?id=5");
+  assert.equal(cleanReceiptUrl("https://transactioninfo.ethiotelecom.et/r/ABC/"), "https://transactioninfo.ethiotelecom.et/r/ABC/");
 });
 
 test("returns null for empty or non-link input", () => {
@@ -55,5 +55,14 @@ test("returns null for empty or non-link input", () => {
 });
 
 test("rejects absurdly long input", () => {
-  assert.equal(cleanReceiptUrl("https://x.et/" + "a".repeat(2000)), null);
+  assert.equal(cleanReceiptUrl("https://transactioninfo.ethiotelecom.et/" + "a".repeat(2000)), null);
+});
+
+test("a CBE link pasted where only Telebirr is checked still gets its own explanation", async () => {
+  process.env.API_KEY ||= "test";
+  const { checkOrderReceipt } = await import("../service/manualPayment.service.js");
+  await assert.rejects(
+    checkOrderReceipt({}, "6b2c9e8716838ed3e70b0d68", { receiptUrl: "https://apps.cbe.com.et:100/?id=FT12345678901234" }),
+    /check the bank statement/,
+  );
 });

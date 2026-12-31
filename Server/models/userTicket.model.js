@@ -88,6 +88,8 @@ const UserTicketSchema = new mongoose.Schema(
     // "door" = sold in person at the gate and checked in on the spot.
     // Orders made in the app have no channel (treated as online).
     channel: { type: String, enum: ["online", "door"], default: undefined },
+    // Who paid at the door, as named on the receipt.
+    payerName: { type: String, default: undefined },
     soldBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: undefined },
 
     // Set when the buyer used a promoter's referral code. The name and code
@@ -163,8 +165,12 @@ const UserTicketSchema = new mongoose.Schema(
 );
 
 UserTicketSchema.index({ userId: 1, ticketId: 1 });
+// The sweep that expires unpaid orders runs every minute on these two.
+UserTicketSchema.index({ status: 1, expiresAt: 1 });
 // Sales figures group paid and refunded orders by ticket type.
 UserTicketSchema.index({ status: 1, purchasedAt: -1 });
+// The order list, newest first.
+UserTicketSchema.index({ purchasedAt: -1, createdAt: -1 });
 UserTicketSchema.index({ ticketId: 1, status: 1 });
 UserTicketSchema.index({ "referral.referralId": 1, status: 1 });
 // One Telebirr receipt can pay for one order. Partial so tickets without a

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Loader2 } from "lucide-react";
-import { STATUS_LABELS, STATUS_STYLES, TYPE_LABELS, formatBirr } from "./extrasLabels";
+import { STATUS_LABELS, STATUS_STYLES, formatBirr } from "./extrasLabels";
+import { itemLabel } from "@/lib/addonPackages";
 import { apiMessage, cancelAddonOrder, verifyAddonOrder } from "./extras.api";
 
 const Field = ({ label, value }) => (
@@ -43,7 +44,7 @@ export default function ExtrasOrderCard({ order, eventId, defaultOpen = false })
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-black text-white">
-            {order.items.map((i) => `${TYPE_LABELS[i.type]} x ${i.quantity}`).join(", ")}
+            {order.items.map(itemLabel).join(", ")}
           </p>
           <p className="mt-1 text-xs text-gray-500">
             {new Date(order.createdAt).toLocaleString()} - {formatBirr(order.totalAmount)}

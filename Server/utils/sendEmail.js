@@ -1,5 +1,5 @@
 import { mailTransportOptions } from "./mailSettings.js";
-import { mailLog, mailSettingsSummary, maskEmail } from "./mailLog.js";
+import { mailLog, mailSettingsSummary, plainEmail } from "./mailLog.js";
 
 let transporter;
 
@@ -18,6 +18,8 @@ const getTransporter = async () => {
 };
 
 export const sendEmail = async ({ to, subject, html }) => {
+  // Telegram buyers have a placeholder address that can never receive mail.
+  if (/\.invalid$/i.test(String(to ?? "").trim())) return;
   // Local development without mail settings: print the email instead.
   if (
     process.env.NODE_ENV !== "production" &&
@@ -27,7 +29,7 @@ export const sendEmail = async ({ to, subject, html }) => {
     mailLog("NOT_SENT printed to console only: no mail settings and NODE_ENV is not production", mailSettingsSummary());
     return;
   }
-  mailLog("SENDING", { to: maskEmail(to), ...mailSettingsSummary() });
+  mailLog("SENDING", { email: plainEmail(to), ...mailSettingsSummary() });
   try {
     const mail = await getTransporter();
     const info = await mail.sendMail({
@@ -37,14 +39,14 @@ export const sendEmail = async ({ to, subject, html }) => {
       html,
     });
     mailLog("ACCEPTED_BY_MAIL_SERVER", {
-      to: maskEmail(to),
+      email: plainEmail(to),
       response: info.response,
       rejected: info.rejected?.length || 0,
       messageId: info.messageId,
     });
   } catch (error) {
     mailLog("FAILED", {
-      to: maskEmail(to),
+      email: plainEmail(to),
       code: error.code,
       responseCode: error.responseCode,
       command: error.command,

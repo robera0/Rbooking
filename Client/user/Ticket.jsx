@@ -17,24 +17,27 @@ import {
 } from "./components/EventTile";
 import toast from "react-hot-toast";
 import { isPostponed } from "@/lib/postponed";
+import { tx } from "@/i18n";
+import { useMyReservations } from "@/lib/clubApi";
+import { formatBirr } from "@/lib/checkout";
 
 const STATUS_STYLES = {
   paid: {
-    label: "Paid",
+    label: tx("Paid"),
     className: "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
   },
   pending: {
-    label: "Pending",
+    label: tx("Pending"),
     className: "border-orange-500/25 bg-orange-500/10 text-orange-400",
   },
   cancelled: {
-    label: "Cancelled",
+    label: tx("Cancelled"),
     className: "border-red-500/25 bg-red-500/10 text-red-400",
   },
 };
 
 const FALLBACK_STATUS = {
-  label: "Upcoming",
+  label: tx("Upcoming"),
   className: "border-white/10 bg-white/[0.04] text-gray-400",
 };
 
@@ -61,7 +64,7 @@ const CountdownTimer = ({ expiresAt }) => {
   if (remaining.total <= 0) {
     return (
       <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-red-400">
-        Expired
+        {tx("Expired")}
       </span>
     );
   }
@@ -119,25 +122,12 @@ const TicketCardSkeleton = () => (
   </div>
 );
 
-/* ── Saved club RSVP, kept in localStorage by the club RSVP flow ── */
-const CLUB_RSVP_KEY = "clubRsvpReservation";
-const DEFAULT_RSVP_BAND =
-  "linear-gradient(120deg, #0EA5E9 0%, #7C3AED 38%, #F97316 100%)";
-
-const readClubReservation = () => {
-  try {
-    return JSON.parse(localStorage.getItem(CLUB_RSVP_KEY) || "null");
-  } catch {
-    return null;
-  }
-};
-
+/* ── A live club reservation ── */
 const ClubRsvpCard = ({ reservation, index, onOpen }) => {
-  const band = reservation.theme?.bandGradient ?? DEFAULT_RSVP_BAND;
   const rows = [
-    ["Seat type", reservation.pass],
-    ["Table", reservation.table],
-    ["Total", reservation.total],
+    [tx("Table"), reservation.tableName],
+    [tx("Guests"), reservation.partySize],
+    [tx("Total"), formatBirr(reservation.amount)],
   ].filter(([, value]) => value != null && value !== "");
 
   return (
@@ -147,21 +137,21 @@ const ClubRsvpCard = ({ reservation, index, onOpen }) => {
       transition={{ delay: index * 0.06, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#15171A]"
     >
-      <div className="p-4" style={{ background: band }}>
+      <div className="bg-[#FF7A00] p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-black/60">
-              Paysso · Club RSVP
+              {tx("Paysso · Club RSVP")}
             </p>
             <h2 className="mt-1 line-clamp-2 text-[15px] font-semibold leading-tight text-black">
-              {reservation.club}
+              {reservation.club?.name}
             </h2>
             <p className="mt-1 line-clamp-1 text-[11px] text-black/70">
-              {[reservation.date, reservation.venue].filter(Boolean).join(" · ")}
+              {[reservation.night, reservation.club?.address?.city].filter(Boolean).join(" · ")}
             </p>
           </div>
           <span className="shrink-0 rounded-full border border-black/20 bg-black/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-black">
-            Paid
+            {reservation.status === "pending" ? tx("Pending") : tx("Paid")}
           </span>
         </div>
       </div>
@@ -180,14 +170,14 @@ const ClubRsvpCard = ({ reservation, index, onOpen }) => {
       <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] px-4 py-3">
         <span className="inline-flex items-center gap-1.5 text-[10px] text-gray-600">
           <TicketIcon size={12} />#
-          {String(reservation._id || "RSVP").slice(-8).toUpperCase()}
+          {reservation.reservationNo}
         </span>
         <button
           type="button"
           onClick={onOpen}
           className="inline-flex items-center gap-2 rounded-full bg-[#FF7A00] px-5 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-black transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121417]"
         >
-          View RSVP
+          {tx("View RSVP")}
           <MoveRight size={13} />
         </button>
       </div>
@@ -204,14 +194,7 @@ const TicketHome = () => {
   const [hasAlerted, setHasAlerted] = useState(false);
   const [filter, setFilter] = useState("all");
   const [now, setNow] = useState(Date.now());
-  const [savedClubReservation, setSavedClubReservation] =
-    useState(readClubReservation);
-
-  useEffect(() => {
-    const handleStorage = () => setSavedClubReservation(readClubReservation());
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
+  const clubReservations = useMyReservations();
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -235,19 +218,13 @@ const TicketHome = () => {
     [tickets],
   );
 
-  // A saved club RSVP is shown first, alongside the purchased tickets.
+  // Live club reservations are shown first, alongside the purchased tickets.
   const combinedTickets = useMemo(() => {
-    if (!savedClubReservation) return allTickets;
-    return [
-      {
-        ...savedClubReservation,
-        type: "club-rsvp",
-        _id: savedClubReservation.id || "club-rsvp",
-        status: savedClubReservation.status || "paid",
-      },
-      ...allTickets,
-    ];
-  }, [allTickets, savedClubReservation]);
+    const clubs = (clubReservations.data ?? [])
+      .filter((r) => ["pending", "confirmed", "checked_in"].includes(r.status))
+      .map((r) => ({ ...r, type: "club-rsvp", status: r.status === "pending" ? "pending" : "paid" }));
+    return [...clubs, ...allTickets];
+  }, [allTickets, clubReservations.data]);
 
   const filtered = useMemo(
     () =>
@@ -281,17 +258,20 @@ const TicketHome = () => {
         {/* ── Header ─────────────────────────────────────────────────── */}
         <header className="pt-10 sm:pt-14">
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#FF7A00]">
-            Your collection
+            {tx("Your collection")}
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Tickets
+            {tx("Tickets")}
           </h1>
           <p className="mt-3 text-sm text-gray-400">
             {combinedTickets.length === 0
-              ? "No tickets purchased yet"
-              : `${combinedTickets.length} ticket${
-                  combinedTickets.length === 1 ? "" : "s"
-                } ready when you are`}
+              ? tx("No tickets purchased yet")
+              : tx(
+                  combinedTickets.length === 1
+                    ? "{count} ticket ready when you are"
+                    : "{count} tickets ready when you are",
+                  { count: combinedTickets.length },
+                )}
           </p>
         </header>
 
@@ -299,25 +279,25 @@ const TicketHome = () => {
         {combinedTickets.length > 0 && (
           <div className="mt-8 flex gap-2 overflow-x-auto pb-1">
             <FilterPill
-              label="All"
+              label={tx("All")}
               active={filter === "all"}
               count={counts.all}
               onClick={() => setFilter("all")}
             />
             <FilterPill
-              label="Paid"
+              label={tx("Paid")}
               active={filter === "paid"}
               count={counts.paid}
               onClick={() => setFilter("paid")}
             />
             <FilterPill
-              label="Pending"
+              label={tx("Pending")}
               active={filter === "pending"}
               count={counts.pending}
               onClick={() => setFilter("pending")}
             />
             <FilterPill
-              label="Cancelled"
+              label={tx("Cancelled")}
               active={filter === "cancelled"}
               count={counts.cancelled}
               onClick={() => setFilter("cancelled")}
@@ -345,17 +325,17 @@ const TicketHome = () => {
               <TicketIcon size={26} className="text-gray-700" />
             </div>
             <h2 className="text-2xl font-semibold tracking-tight">
-              No tickets yet
+              {tx("No tickets yet")}
             </h2>
             <p className="mt-2 max-w-sm text-sm text-gray-500">
-              Tickets you buy will appear here, scannable at the door.
+              {tx("Tickets you buy will appear here, scannable at the door.")}
             </p>
             <button
               type="button"
               onClick={() => navigate("/event")}
               className="mt-8 rounded-full bg-[#FF7A00] px-7 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-black transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] focus-visible:ring-offset-4 focus-visible:ring-offset-[#121417]"
             >
-              Find events
+              {tx("Find events")}
             </button>
           </motion.div>
         )}
@@ -363,7 +343,7 @@ const TicketHome = () => {
         {/* ── Filtered empty ─────────────────────────────────────────── */}
         {!ticketLoading && combinedTickets.length > 0 && filtered.length === 0 && (
           <p className="mt-16 text-center text-sm text-gray-500">
-            No tickets match this filter.
+            {tx("No tickets match this filter.")}
           </p>
         )}
 
@@ -377,7 +357,7 @@ const TicketHome = () => {
                     key={ticket._id || "club-rsvp"}
                     reservation={ticket}
                     index={index}
-                    onOpen={() => navigate("/club/rsvp/ticket")}
+                    onOpen={() => navigate(`/club/rsvp/ticket?r=${ticket._id}`)}
                   />
                 );
               }
@@ -408,6 +388,7 @@ const TicketHome = () => {
 
               return (
                 <motion.article
+                  data-private
                   key={tier?._id || index}
                   initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -441,14 +422,14 @@ const TicketHome = () => {
                           {eventDateLabel(event)}
                         </p>
                         <h2 className="mt-1 line-clamp-2 text-[15px] font-semibold leading-tight text-white">
-                          {event?.name || "Event"}
+                          {event?.name || tx("Event")}
                         </h2>
                         <p className="mt-1 line-clamp-1 text-[11px] text-gray-400">
                           {eventVenueLabel(event)}
                         </p>
                         {isPostponed(event) && (
                           <p className="mt-1 text-[11px] font-semibold text-yellow-400">
-                            Postponed · your ticket is still valid
+                            {tx("Postponed · your ticket is still valid")}
                           </p>
                         )}
                       </div>
@@ -462,10 +443,10 @@ const TicketHome = () => {
                     <div className="mt-4 flex items-end justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-gray-500">
-                          Ticket
+                          {tx("Ticket")}
                         </p>
                         <p className="truncate text-[12px] font-semibold text-gray-100">
-                          {tier?.name || tier?.type || "General admission"}
+                          {tier?.name || tier?.type || tx("General admission")}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
@@ -479,13 +460,13 @@ const TicketHome = () => {
                         )}
                         <p className="text-lg font-bold text-white">
                           {isFreeTicket
-                            ? "Free"
+                            ? tx("Free")
                             : ticket?.quantity > 1
                               ? Number(ticket.totalAmount ?? 0).toLocaleString()
                               : price}
                           {!isFreeTicket && (
                             <span className="ml-1 text-[10px] font-medium text-gray-400">
-                              {currency}
+                              {tx(currency)}
                             </span>
                           )}
                         </p>
@@ -525,10 +506,10 @@ const TicketHome = () => {
                       }`}
                     >
                       {isExpired
-                        ? "Expired"
+                        ? tx("Expired")
                         : needsVerification
-                          ? "Verify ticket"
-                          : "View ticket"}
+                          ? tx("Verify ticket")
+                          : tx("View ticket")}
                     </button>
                   </div>
                 </motion.article>

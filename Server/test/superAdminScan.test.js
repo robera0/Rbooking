@@ -18,7 +18,7 @@ after(async () => {
 });
 
 const scannerId = new mongoose.Types.ObjectId().toString();
-const startsAt = new Date("2026-11-01T17:00:00Z");
+const startsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
 beforeEach(async () => {
   await Promise.all(

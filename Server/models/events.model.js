@@ -218,6 +218,11 @@ const BaseEventSchema = new mongoose.Schema(
       required: true,
     },
     name: String,
+    // The "Artist / host" box is on the form for every type of event.
+    artist: {
+      name: String,
+      supporting: [String],
+    },
     desc: String,
     url: String,
     locale: String,
@@ -285,11 +290,6 @@ export const Event = mongoose.model("Event", BaseEventSchema);
 // CONCERT SCHEMA
 
 const ConcertSchema = new mongoose.Schema({
-  artist: {
-    name: String,
-    supporting: [String],
-  },
-
   musicGenre: [String],
   familyFriendly: {
     type: Boolean,

@@ -13,7 +13,8 @@ export async function recordAudit({
   after = undefined,
 }) {
   try {
-    const actor = req?.user || {};
+    // While the super admin works for an organizer, the super admin did it.
+    const actor = req?.actor || req?.user || {};
     await AuditLog.create({
       actorId: actor.id || null,
       actorEmail: actor.email || "",
@@ -24,6 +25,7 @@ export async function recordAudit({
       message,
       metadata: {
         ...metadata,
+        ...(req?.actor && req.user ? { onBehalfOf: req.user.id } : {}),
         ...(before !== undefined ? { before } : {}),
         ...(after !== undefined ? { after } : {}),
       },

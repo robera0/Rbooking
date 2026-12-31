@@ -1,3 +1,6 @@
+import { isMadeInTelegram } from "./paidSaleApproval.service.js";
+import { orderMatch } from "./orderSearch.service.js";
+import { moneyByOrganizer, sumMoney } from "./money.service.js";
 import mongoose from "mongoose";
 import { Event } from "../models/events.model.js";
 import { TicketModel } from "../models/ticket.model.js";
@@ -153,11 +156,10 @@ function normalizeEvent(row = {}) {
   };
 }
 
-function normalizeOrganizer(row = {}, commissionRate) {
-  const gross = num(row.gross);
-  const rate = rateOr(row.commissionRate, commissionRate);
-  const commission = round2(gross * rate);
-  const refunded = round2(row.refunded);
+function normalizeOrganizer(row = {}, commissionRate, money = {}) {
+  const gross = num(money.gross);
+  const commission = round2(money.commission);
+  const refunded = round2(money.refunded);
   const paidOut = round2(row.paidOut);
   return {
     id: id(row._id),
@@ -171,9 +173,12 @@ function normalizeOrganizer(row = {}, commissionRate) {
     city: row.city || "",
     avatarUrl: row.avatarUrl || "",
     verified: Boolean(row.isVerified),
+    madeInTelegram: isMadeInTelegram(row.user?.email),
+    approvalRequestedAt: row.approvalRequestedAt || null,
+    waitingEvent: row.waitingEvent ? { id: id(row.waitingEvent._id), name: row.waitingEvent.name || "" } : null,
     userStatus: row.user?.status || "active",
     events: num(row.events),
-    ticketsSold: num(row.sold),
+    ticketsSold: num(money.tickets),
     gross: round2(gross),
     commission,
     refunded,
@@ -264,6 +269,7 @@ export async function getOverview({ from, to }) {
     newUsers,
     totalOrganizers,
     pendingOrganizers,
+    waitingApproval,
     totalEvents,
     publishedEvents,
     draftEvents,
@@ -272,9 +278,8 @@ export async function getOverview({ from, to }) {
     expiringSoon,
     checkinsToday,
     totalCheckins,
-    revenueAgg,
-    refundAgg,
-    refundCount,
+    money,
+    allTime,
     payoutAgg,
     series,
     topEvents,
@@ -287,6 +292,7 @@ export async function getOverview({ from, to }) {
     }),
     AdminProfile.countDocuments({}),
     AdminProfile.countDocuments({ isVerified: { $ne: true } }),
+    AdminProfile.countDocuments(WAITING),
     Event.countDocuments({ deletedAt: null }),
     Event.countDocuments({ deletedAt: null, status: "published" }),
     Event.countDocuments({ deletedAt: null, status: "draft" }),
@@ -309,54 +315,8 @@ export async function getOverview({ from, to }) {
     countPeopleIn({
       $or: [{ "checked.checkedIn": true }, { "seatCheckIns.0": { $exists: true } }],
     }),
-    UserTicketModel.aggregate([
-      {
-        $match: {
-          status: "paid",
-          purchasedAt: { $gte: from, $lt: to },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          gross: { $sum: "$totalAmount" },
-          orders: { $sum: 1 },
-          tickets: { $sum: "$quantity" },
-        },
-      },
-    ]),
-    UserTicketModel.aggregate([
-      {
-        $match: {
-          status: "refunded",
-          $or: [
-            { refundedAt: { $gte: from, $lt: to } },
-            {
-              refundedAt: { $exists: false },
-              updatedAt: { $gte: from, $lt: to },
-            },
-          ],
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          refunded: {
-            $sum: { $ifNull: ["$refundAmount", "$totalAmount"] },
-          },
-        },
-      },
-    ]),
-    UserTicketModel.countDocuments({
-      status: "refunded",
-      $or: [
-        { refundedAt: { $gte: from, $lt: to } },
-        {
-          refundedAt: { $exists: false },
-          updatedAt: { $gte: from, $lt: to },
-        },
-      ],
-    }),
+    moneyByOrganizer({ from, to }),
+    moneyByOrganizer(),
     Payout.aggregate([
       { $match: { status: "paid" } },
       { $group: { _id: null, total: { $sum: "$amount" } } },
@@ -364,7 +324,7 @@ export async function getOverview({ from, to }) {
     UserTicketModel.aggregate([
       {
         $match: {
-          status: "paid",
+          status: { $in: ["paid", "refunded"] },
           purchasedAt: { $gte: from, $lt: to },
         },
       },
@@ -422,13 +382,17 @@ export async function getOverview({ from, to }) {
     ]),
   ]);
 
-  const gross = round2(revenueAgg[0]?.gross);
-  const refunded = round2(refundAgg[0]?.refunded);
-  const commission = round2(gross * rate);
-  const net = round2(gross - commission - refunded);
+  const { gross, refunded, commission, net, orders, tickets, refundCount } = sumMoney(money);
   const paidOut = round2(payoutAgg[0]?.total);
 
   const alerts = [];
+  if (waitingApproval > 0) {
+    alerts.push({
+      type: "warning",
+      message: `${waitingApproval} organizer${waitingApproval === 1 ? " is" : "s are"} waiting for approval to sell`,
+      href: "/organizers?waiting=true",
+    });
+  }
   if (pendingOrganizers > 0) {
     alerts.push({
       type: "warning",
@@ -455,7 +419,7 @@ export async function getOverview({ from, to }) {
     range: { from, to },
     kpis: {
       users: { total: totalUsers, new: newUsers },
-      organizers: { total: totalOrganizers, pending: pendingOrganizers },
+      organizers: { total: totalOrganizers, pending: pendingOrganizers, waiting: waitingApproval },
       events: {
         total: totalEvents,
         published: publishedEvents,
@@ -465,8 +429,8 @@ export async function getOverview({ from, to }) {
         paid: paidOrders,
         pending: pendingOrders,
         expiringSoon,
-        inRange: revenueAgg[0]?.orders || 0,
-        tickets: revenueAgg[0]?.tickets || 0,
+        inRange: orders,
+        tickets,
       },
       revenue: {
         gross,
@@ -474,7 +438,7 @@ export async function getOverview({ from, to }) {
         net,
         refunded,
         paidOut,
-        payoutDue: round2(net - paidOut),
+        payoutDue: round2(sumMoney(allTime).net - paidOut),
         commissionRate: rate,
         currency: setting?.currency || "ETB",
       },
@@ -784,11 +748,15 @@ export async function getEventDetail(eventId) {
   };
 }
 
+// Organizers made in Telegram who asked to sell paid tickets.
+const WAITING = { approvalRequestedAt: { $ne: null }, isVerified: { $ne: true } };
+
 /* ── organizers ───────────────────────────────────────────────────────── */
 
 export async function listOrganizers({
   q,
   verified,
+  waiting,
   status,
   page,
   limit,
@@ -827,7 +795,7 @@ export async function listOrganizers({
               },
             },
           },
-          { $project: { _id: 1 } },
+          { $project: { _id: 1, name: 1 } },
         ],
         as: "events",
       },
@@ -845,59 +813,6 @@ export async function listOrganizers({
     },
     {
       $lookup: {
-        from: "usertickets",
-        let: { tierIds: "$tiers._id" },
-        pipeline: [
-          {
-            $match: {
-              $expr: {
-                $and: [
-                  { $in: ["$ticketId", "$$tierIds"] },
-                  { $eq: ["$status", "paid"] },
-                ],
-              },
-            },
-          },
-          {
-            $group: {
-              _id: null,
-              gross: { $sum: "$totalAmount" },
-              sold: { $sum: "$quantity" },
-            },
-          },
-        ],
-        as: "orderStats",
-      },
-    },
-    {
-      $lookup: {
-        from: "usertickets",
-        let: { tierIds: "$tiers._id" },
-        pipeline: [
-          {
-            $match: {
-              $expr: {
-                $and: [
-                  { $in: ["$ticketId", "$$tierIds"] },
-                  { $eq: ["$status", "refunded"] },
-                ],
-              },
-            },
-          },
-          {
-            $group: {
-              _id: null,
-              refunded: {
-                $sum: { $ifNull: ["$refundAmount", "$totalAmount"] },
-              },
-            },
-          },
-        ],
-        as: "refundStats",
-      },
-    },
-    {
-      $lookup: {
         from: "payouts",
         localField: "_id",
         foreignField: "organizerId",
@@ -910,16 +825,8 @@ export async function listOrganizers({
     },
     {
       $addFields: {
+        allEvents: "$events",
         eventsCount: { $size: "$events" },
-        gross: {
-          $ifNull: [{ $arrayElemAt: ["$orderStats.gross", 0] }, 0],
-        },
-        sold: {
-          $ifNull: [{ $arrayElemAt: ["$orderStats.sold", 0] }, 0],
-        },
-        refunded: {
-          $ifNull: [{ $arrayElemAt: ["$refundStats.refunded", 0] }, 0],
-        },
         paidOut: {
           $ifNull: [{ $arrayElemAt: ["$payoutStats.total", 0] }, 0],
         },
@@ -929,6 +836,7 @@ export async function listOrganizers({
 
   const match = {};
   if (typeof verified === "boolean") match.isVerified = verified;
+  if (waiting) Object.assign(match, WAITING);
   if (status) match["user.status"] = status;
   if (q) {
     const rx = regexFor(q);
@@ -946,7 +854,8 @@ export async function listOrganizers({
   pipeline.push({
     $facet: {
       rows: [
-        { $sort: { createdAt: -1 } },
+        // Whoever has waited longest is answered first.
+        { $sort: waiting ? { approvalRequestedAt: 1 } : { createdAt: -1 } },
         { $skip: skip },
         { $limit: limit },
         {
@@ -959,13 +868,16 @@ export async function listOrganizers({
             city: 1,
             avatarUrl: 1,
             isVerified: 1,
+            approvalRequestedAt: 1,
+            waitingEvent: {
+              $first: {
+                $filter: { input: "$allEvents", cond: { $eq: ["$$this._id", "$approvalEventId"] } },
+              },
+            },
             commissionRate: 1,
             createdAt: 1,
             user: 1,
             events: "$eventsCount",
-            sold: 1,
-            gross: 1,
-            refunded: 1,
             paidOut: 1,
           },
         },
@@ -974,10 +886,14 @@ export async function listOrganizers({
     },
   });
 
-  const [result] = await AdminProfile.aggregate(pipeline);
+  const [[result], allTime] = await Promise.all([
+    AdminProfile.aggregate(pipeline),
+    moneyByOrganizer(),
+  ]);
+  const money = new Map(allTime.map((row) => [row.organizerId, row]));
   return {
     rows: (result?.rows || []).map((row) =>
-      normalizeOrganizer(row, rate),
+      normalizeOrganizer(row, rate, money.get(String(row._id))),
     ),
     total: result?.total?.[0]?.count || 0,
   };
@@ -998,7 +914,6 @@ export async function getOrganizerDetail(adminId) {
     })
       .select("_id name status pictures dates links")
       .sort({ createdAt: -1 })
-      .limit(50)
       .lean(),
     listOrders({ organizerId: String(profile._id), page: 1, limit: 8 }),
   ]);
@@ -1012,7 +927,7 @@ export async function getOrganizerDetail(adminId) {
     : [];
   const tierIds = tiers.map((tier) => tier._id);
 
-  const [orderStats, refundStats, payoutStats, payouts] = await Promise.all([
+  const [orderStats, money, payoutStats, payouts] = await Promise.all([
     tierIds.length
       ? UserTicketModel.aggregate([
           {
@@ -1034,25 +949,7 @@ export async function getOrganizerDetail(adminId) {
           },
         ])
       : [],
-    tierIds.length
-      ? UserTicketModel.aggregate([
-          {
-            $match: {
-              ticketId: { $in: tierIds },
-              status: "refunded",
-            },
-          },
-          {
-            $group: {
-              _id: null,
-              refunded: {
-                $sum: { $ifNull: ["$refundAmount", "$totalAmount"] },
-              },
-              count: { $sum: 1 },
-            },
-          },
-        ])
-      : [],
+    moneyByOrganizer({ organizerId: profile._id }),
     Payout.aggregate([
       { $match: { organizerId: profile._id, status: "paid" } },
       { $group: { _id: null, total: { $sum: "$amount" } } },
@@ -1063,9 +960,7 @@ export async function getOrganizerDetail(adminId) {
       .lean(),
   ]);
 
-  const gross = round2(orderStats[0]?.gross);
-  const refunded = round2(refundStats[0]?.refunded);
-  const commission = round2(gross * rateOr(profile.commissionRate, rate));
+  const { gross, refunded, commission, refundCount } = sumMoney(money);
   const paidOut = round2(payoutStats[0]?.total);
 
   return {
@@ -1087,6 +982,9 @@ export async function getOrganizerDetail(adminId) {
       avatarUrl: profile.avatarUrl || "",
       coverPage: profile.coverPage || "",
       verified: Boolean(profile.isVerified),
+      madeInTelegram: isMadeInTelegram(user?.email),
+      approvalRequestedAt: profile.approvalRequestedAt || null,
+      waitingEventId: profile.approvalEventId ? String(profile.approvalEventId) : null,
       verifiedAt: profile.verifiedAt || null,
       verificationNote: profile.verificationNote || "",
       rejectionReason: profile.rejectionReason || "",
@@ -1115,7 +1013,7 @@ export async function getOrganizerDetail(adminId) {
       gross,
       commission,
       refunded,
-      refundCount: refundStats[0]?.count || 0,
+      refundCount,
       commissionRate: rateOr(profile.commissionRate, rate),
       paidOut,
       balance: round2(gross - commission - refunded - paidOut),
@@ -1324,57 +1222,15 @@ export async function getUserDetail(userId) {
 
 /* ── orders ───────────────────────────────────────────────────────────── */
 
-export async function listOrders({
-  q,
-  status,
-  eventId,
-  organizerId,
-  userId,
-  from,
-  to,
-  page,
-  limit,
-}) {
-  const skip = (page - 1) * limit;
-  const match = {};
-
-  if (status) match.status = status;
-  if (eventId) match["event._id"] = oid(eventId);
-  if (userId) match.userId = oid(userId);
-  if (from || to) {
-    match.purchasedAt = {
-      ...(from ? { $gte: from } : {}),
-      ...(to ? { $lt: to } : {}),
-    };
-  }
-  if (organizerId) {
-    const profile = await AdminProfile.findById(organizerId)
-      .select("userId")
-      .lean();
-    const refs = [organizerId, profile?.userId]
-      .filter(Boolean)
-      .map((value) => oid(value));
-    match["event.adminId"] = { $in: refs };
-  }
-  if (q) {
-    const rx = regexFor(q);
-    match.$or = [
-      { orderNo: rx },
-      { "buyer.email": rx },
-      { "buyerProfile.fullName": rx },
-      { "event.name": rx },
-    ];
-  }
-
-  const pipeline = [
-    ...orderLookups,
-    ...(Object.keys(match).length ? [{ $match: match }] : []),
-    {
-      $facet: {
-        rows: [
-          { $sort: { purchasedAt: -1, createdAt: -1 } },
-          { $skip: skip },
-          { $limit: limit },
+export async function listOrders({ page, limit, ...filters }) {
+  const match = await orderMatch(filters, regexFor);
+  const [rows, [sums]] = await Promise.all([
+    UserTicketModel.aggregate([
+      { $match: match },
+      { $sort: { purchasedAt: -1, createdAt: -1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+      ...orderLookups,
           {
             $project: {
               orderNo: 1,
@@ -1397,29 +1253,16 @@ export async function listOrders({
               ticketType: 1,
             },
           },
-        ],
-        total: [{ $count: "count" }],
-        sums: [
-          {
-            $group: {
-              _id: null,
-              count: { $sum: 1 },
-              amount: { $sum: "$totalAmount" },
-            },
-          },
-        ],
-      },
-    },
-  ];
-
-  const [result] = await UserTicketModel.aggregate(pipeline);
+    ]),
+    UserTicketModel.aggregate([
+      { $match: match },
+      { $group: { _id: null, count: { $sum: 1 }, amount: { $sum: "$totalAmount" } } },
+    ]),
+  ]);
   return {
-    rows: (result?.rows || []).map(normalizeOrder),
-    total: result?.total?.[0]?.count || 0,
-    totals: {
-      count: result?.sums?.[0]?.count || 0,
-      amount: round2(result?.sums?.[0]?.amount),
-    },
+    rows: rows.map(normalizeOrder),
+    total: sums?.count || 0,
+    totals: { count: sums?.count || 0, amount: round2(sums?.amount) },
   };
 }
 
@@ -1568,46 +1411,9 @@ export async function getRevenue({ from, to }) {
   const rate = Number(setting?.commissionRate ?? 0.1);
   const now = new Date();
 
-  const [paid, refunds, pending, payouts, series] = await Promise.all([
-    UserTicketModel.aggregate([
-      {
-        $match: {
-          status: "paid",
-          purchasedAt: { $gte: from, $lt: to },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          gross: { $sum: "$totalAmount" },
-          orders: { $sum: 1 },
-          tickets: { $sum: "$quantity" },
-        },
-      },
-    ]),
-    UserTicketModel.aggregate([
-      {
-        $match: {
-          status: "refunded",
-          $or: [
-            { refundedAt: { $gte: from, $lt: to } },
-            {
-              refundedAt: { $exists: false },
-              updatedAt: { $gte: from, $lt: to },
-            },
-          ],
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          refunded: {
-            $sum: { $ifNull: ["$refundAmount", "$totalAmount"] },
-          },
-          count: { $sum: 1 },
-        },
-      },
-    ]),
+  const [money, allTime, pending, payouts, series] = await Promise.all([
+    moneyByOrganizer({ from, to }),
+    moneyByOrganizer(),
     UserTicketModel.aggregate([
       {
         $match: {
@@ -1630,7 +1436,7 @@ export async function getRevenue({ from, to }) {
     UserTicketModel.aggregate([
       {
         $match: {
-          status: "paid",
+          status: { $in: ["paid", "refunded"] },
           purchasedAt: { $gte: from, $lt: to },
         },
       },
@@ -1651,10 +1457,7 @@ export async function getRevenue({ from, to }) {
     ]),
   ]);
 
-  const gross = round2(paid[0]?.gross);
-  const refunded = round2(refunds[0]?.refunded);
-  const commission = round2(gross * rate);
-  const net = round2(gross - commission - refunded);
+  const { gross, refunded, commission, net, refundCount, orders, tickets } = sumMoney(money);
   const paidOut = round2(payouts[0]?.total);
 
   return {
@@ -1663,15 +1466,15 @@ export async function getRevenue({ from, to }) {
     commission,
     net,
     refunded,
-    refundCount: refunds[0]?.count || 0,
+    refundCount,
     pending: {
       value: round2(pending[0]?.value),
       count: pending[0]?.count || 0,
     },
     paidOut,
-    payoutDue: round2(net - paidOut),
-    orders: paid[0]?.orders || 0,
-    tickets: paid[0]?.tickets || 0,
+    payoutDue: round2(sumMoney(allTime).net - paidOut),
+    orders,
+    tickets,
     commissionRate: rate,
     currency: setting?.currency || "ETB",
     series: series.map((row) => ({
@@ -1683,127 +1486,25 @@ export async function getRevenue({ from, to }) {
 }
 
 export async function getRevenueByOrganizer({ from, to }) {
-  const setting = await getPlatformSetting();
-  const rate = Number(setting?.commissionRate ?? 0.1);
-
-  const [paid, refunds, payouts] = await Promise.all([
-    UserTicketModel.aggregate([
-      {
-        $match: {
-          status: "paid",
-          purchasedAt: { $gte: from, $lt: to },
-        },
-      },
-      {
-        $lookup: {
-          from: "tickets",
-          localField: "ticketId",
-          foreignField: "_id",
-          as: "tier",
-        },
-      },
-      { $unwind: { path: "$tier", preserveNullAndEmptyArrays: true } },
-      {
-        $lookup: {
-          from: "events",
-          localField: "tier.eventId",
-          foreignField: "_id",
-          as: "event",
-        },
-      },
-      { $unwind: { path: "$event", preserveNullAndEmptyArrays: true } },
-      ...organizerLookupFor("$event.adminId"),
-      {
-        $group: {
-          _id: "$organizer._id",
-          name: { $first: "$organizer.organizationName" },
-          email: { $first: "$organizer.email" },
-          gross: { $sum: "$totalAmount" },
-          orders: { $sum: 1 },
-          tickets: { $sum: "$quantity" },
-          commissionRate: { $first: "$organizer.commissionRate" },
-        },
-      },
-      { $sort: { gross: -1 } },
-    ]),
-    UserTicketModel.aggregate([
-      {
-        $match: {
-          status: "refunded",
-          $or: [
-            { refundedAt: { $gte: from, $lt: to } },
-            {
-              refundedAt: { $exists: false },
-              updatedAt: { $gte: from, $lt: to },
-            },
-          ],
-        },
-      },
-      {
-        $lookup: {
-          from: "tickets",
-          localField: "ticketId",
-          foreignField: "_id",
-          as: "tier",
-        },
-      },
-      { $unwind: { path: "$tier", preserveNullAndEmptyArrays: true } },
-      {
-        $lookup: {
-          from: "events",
-          localField: "tier.eventId",
-          foreignField: "_id",
-          as: "event",
-        },
-      },
-      { $unwind: { path: "$event", preserveNullAndEmptyArrays: true } },
-      ...organizerLookupFor("$event.adminId"),
-      {
-        $group: {
-          _id: "$organizer._id",
-          refunded: {
-            $sum: { $ifNull: ["$refundAmount", "$totalAmount"] },
-          },
-        },
-      },
-    ]),
+  // Sales and refunds are for the period; the balance is what is owed today.
+  const [money, allTime, payouts] = await Promise.all([
+    moneyByOrganizer({ from, to }),
+    moneyByOrganizer(),
     Payout.aggregate([
       { $match: { status: "paid" } },
-      {
-        $group: {
-          _id: "$organizerId",
-          paidOut: { $sum: "$amount" },
-        },
-      },
+      { $group: { _id: "$organizerId", paidOut: { $sum: "$amount" } } },
     ]),
   ]);
+  const owed = new Map(allTime.map((row) => [row.organizerId, row.net]));
+  const paid = new Map(payouts.map((row) => [String(row._id), num(row.paidOut)]));
 
-  const refundMap = new Map(
-    refunds.map((row) => [String(row._id), num(row.refunded)]),
-  );
-  const payoutMap = new Map(
-    payouts.map((row) => [String(row._id), num(row.paidOut)]),
-  );
-
-  return paid.map((row) => {
-    const organizerId = String(row._id);
-    const refunded = round2(refundMap.get(organizerId));
-    const paidOut = round2(payoutMap.get(organizerId));
-    const commissionRate = rateOr(row.commissionRate, rate);
-    const gross = round2(row.gross);
-    const commission = round2(gross * commissionRate);
-    return {
-      organizerId,
-      name: row.name || "Unassigned",
-      email: row.email || "",
-      gross,
-      commission,
-      refunded,
-      paidOut,
-      balance: round2(gross - commission - refunded - paidOut),
-      orders: row.orders,
-      tickets: row.tickets,
-      commissionRate,
-    };
-  });
+  return money
+    .filter((row) => row.gross || row.refunded)
+    .sort((a, b) => b.gross - a.gross)
+    .map((row) => ({
+      ...row,
+      organizerId: row.organizerId || "null",
+      paidOut: round2(paid.get(row.organizerId)),
+      balance: round2(num(owed.get(row.organizerId)) - num(paid.get(row.organizerId))),
+    }));
 }

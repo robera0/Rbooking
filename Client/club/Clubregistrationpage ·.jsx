@@ -24,6 +24,7 @@ import { toast } from "react-hot-toast";
 import { useService } from "@/Context/ServiceContext";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import api from "../src/Context/api/api.config";
+import { prepareCover, sendCover } from "@/lib/coverPhoto";
 
 /* ------------------------------ shared styles ----------------------------- */
 
@@ -355,6 +356,9 @@ const ClubOwnerRegistrationPage = () => {
     if (!currentPayment.accountNumber.trim()) {
       return toast.error("Please enter an account number");
     }
+    if (!currentPayment.receiverName?.trim()) {
+      return toast.error("Please enter the account holder's name");
+    }
     setFormData((prev) => ({
       ...prev,
       paymentMethods: [
@@ -372,6 +376,15 @@ const ClubOwnerRegistrationPage = () => {
       accountNumber: "",
       receiverName: "",
     });
+  };
+
+  // Made smaller and copied as soon as it is chosen (see RegistrationPage).
+  const handleCoverPick = async (e) => {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    const { file, problem } = await prepareCover(picked);
+    if (problem) toast.error(problem);
+    else setCoverPageFile(file);
   };
 
   const handleRemovePayment = (idx) =>
@@ -399,6 +412,12 @@ const ClubOwnerRegistrationPage = () => {
 
   /* ------------------------------- mutation ------------------------------- */
 
+  // Goes on after the page has moved on.
+  const sendCoverLater = async (file) => {
+    const arrived = await sendCover(file, (body) => api.patch("/api/club-owner/club", body, { timeout: 60000 }));
+    if (!arrived) toast.error("Your club is ready, but the cover photo did not arrive. Add it again in the club settings.", { duration: 8000 });
+  };
+
   const registerClubOwnerMutation = useMutation({
     mutationFn: async (payload) => {
       const body = new FormData();
@@ -407,7 +426,6 @@ const ClubOwnerRegistrationPage = () => {
         if (jsonKeys.includes(key)) body.append(key, JSON.stringify(val));
         else body.append(key, val);
       });
-      if (coverPageFile) body.append("coverPage", coverPageFile);
 
       const res = await api.post(`/api/auth/signup/club-owner`, body, {
         headers: { "Content-Type": "multipart/form-data" },
@@ -416,11 +434,12 @@ const ClubOwnerRegistrationPage = () => {
     },
     onSuccess: () => {
       toast.success("Club registered successfully!");
+      if (coverPageFile) sendCoverLater(coverPageFile);
       setIsLoggedIn(true);
       queryClient.invalidateQueries({ queryKey: ["user"] });
       setFormData(emptyForm);
       setCoverPageFile(null);
-      setTimeout(() => navigate("/club-owner/home"), 2000);
+      setTimeout(() => navigate("/admin/club/floor"), 2000);
     },
     onError: (error) => toast.error(getFriendlyErrorMessage(error)),
   });
@@ -793,11 +812,7 @@ const ClubOwnerRegistrationPage = () => {
                   accept="image/*"
                   className="hidden"
                   ref={coverInputRef}
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      setCoverPageFile(e.target.files[0]);
-                    }
-                  }}
+                  onChange={handleCoverPick}
                 />
               </div>
             </div>

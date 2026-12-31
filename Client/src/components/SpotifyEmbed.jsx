@@ -5,10 +5,12 @@ import { getSpotifyApi } from "./spotifyApi";
 import {
   registerSpotifyController,
   unregisterSpotifyController,
-  setSpotifyPlaying,
+  spotifyUnavailable,
+  spotifyUpdate,
   subscribeSpotify,
   toggleSpotify,
 } from "./spotifyControl";
+import { tx } from "@/i18n";
 
 // The API gives us a controller whose play()/pause() can be driven by our own
 // button (a plain iframe cannot be clicked from outside its origin).
@@ -18,7 +20,7 @@ import {
 const SpotifyEmbed = ({
   spotifyType,
   spotifyId,
-  label = "Soundtrack",
+  label = tx("Soundtrack"),
   glow = false,
   hidden = false,
 }) => {
@@ -35,7 +37,7 @@ const SpotifyEmbed = ({
   const [plainIframe, setPlainIframe] = useState(true);
 
   useEffect(
-    () => subscribeSpotify(type, spotifyId, setPlaying),
+    () => subscribeSpotify(type, spotifyId, (state) => setPlaying(state === "playing")),
     [type, spotifyId],
   );
 
@@ -58,6 +60,11 @@ const SpotifyEmbed = ({
             return;
           }
           controllerRef.current = controller;
+          // Spotify asks browsers to load its player only once it is in view.
+          // Ours is hidden and off-screen, so it would wait until the click.
+          if (hidden && controller.iframeElement) {
+            controller.iframeElement.loading = "eager";
+          }
           // Spotify reports the end of a track as position === duration with
           // isPaused still false, so loop by restarting from the top. The
           // guard stops the repeated end events from restarting again. Single
@@ -75,20 +82,21 @@ const SpotifyEmbed = ({
               if (!endingHandled) {
                 endingHandled = true;
                 controller.restart?.();
-                setSpotifyPlaying(type, spotifyId, true);
               }
               return;
             }
             if (duration > 0 && position < duration - 2000) {
               endingHandled = false;
             }
-            setSpotifyPlaying(type, spotifyId, !isPaused);
+            spotifyUpdate(type, spotifyId, { isPaused, isBuffering });
           });
           registerSpotifyController(type, spotifyId, controller);
           setReady(true);
           setPlainIframe(false);
         },
       );
+    }).catch(() => {
+      if (!cancelled) spotifyUnavailable(type, spotifyId);
     });
 
     return () => {
@@ -99,7 +107,7 @@ const SpotifyEmbed = ({
       const host = hostRef.current;
       if (host) while (host.firstChild) host.removeChild(host.firstChild);
     };
-  }, [embedUrl, type, spotifyId]);
+  }, [embedUrl, type, spotifyId, hidden]);
 
   const toggle = () => toggleSpotify(type, spotifyId);
 
@@ -146,7 +154,7 @@ const SpotifyEmbed = ({
             <button
               type="button"
               onClick={toggle}
-              aria-label={playing ? "Pause music" : "Play music"}
+              aria-label={playing ? tx("Pause music") : tx("Play music")}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FF7A00] text-black shadow-lg shadow-black/30 transition hover:scale-105 active:scale-95"
             >
               {playing ? (
@@ -162,7 +170,7 @@ const SpotifyEmbed = ({
           <div ref={hostRef} className="spotify-embed-host w-full" />
           {plainIframe && (
             <iframe
-              title="Spotify player"
+              title={tx("Spotify player")}
               src={embedUrl}
               width="100%"
               height={height}

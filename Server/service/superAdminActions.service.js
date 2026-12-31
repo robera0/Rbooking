@@ -1,3 +1,11 @@
+import { endAppSessions } from "./appSession.service.js";
+import { organizerDecided } from "./telegramNotify.service.js";
+import { isReceiptUsed } from "./receiptUsage.service.js";
+import { organizerRate } from "./money.service.js";
+import { forgetAccount } from "../utils/accountState.js";
+import { cancelEventSales } from "./eventCancellation.service.js";
+import { orderPaid } from "./telegramNotify.service.js";
+import { eventHasEnded } from "../utils/eventEnded.js";
 import mongoose from "mongoose";
 import { Event } from "../models/events.model.js";
 import { TicketModel } from "../models/ticket.model.js";
@@ -14,6 +22,7 @@ import {
   clearTicketCache,
   clearTicketInfoCache,
 } from "../config/redis.js";
+import { releaseSeats, reserveSeats } from "./orderSeats.service.js";
 import AppError from "../errors/AppError.js";
 
 const EVENT_STATUSES = ["draft", "published", "cancelled", "archived"];
@@ -54,29 +63,9 @@ async function buyerNameFor(userId) {
   return profile?.fullName || user?.email || "Unknown buyer";
 }
 
-async function commissionFor(order, setting) {
-  let rate = Number(setting?.commissionRate ?? 0.1);
-  const event = order?.ticketId?.eventId;
-  const adminRef = event?.adminId;
-  if (adminRef) {
-    const profile = await AdminProfile.findOne({
-      $or: [{ _id: adminRef }, { userId: adminRef }],
-    })
-      .select("commissionRate")
-      .lean();
-    const override = profile?.commissionRate;
-    if (
-      override !== null &&
-      override !== undefined &&
-      Number.isFinite(Number(override))
-    ) {
-      rate = Number(override);
-    }
-  }
-  return {
-    rate,
-    amount: round2(Number(order.totalAmount || 0) * rate),
-  };
+async function commissionFor(order) {
+  const rate = await organizerRate(order?.ticketId?.eventId?.adminId);
+  return { rate, amount: round2(Number(order.totalAmount || 0) * rate) };
 }
 
 function assertEventNotStarted(order, actionLabel) {
@@ -146,6 +135,7 @@ export async function updateEventStatus(req, eventId, { status, isFeatured, note
   if (status !== undefined) event.status = status;
   if (isFeatured !== undefined) event.isFeatured = Boolean(isFeatured);
   await event.save();
+  if (event.status === "cancelled" && before.status !== "cancelled") await cancelEventSales(event);
 
   await Promise.all([clearEventsCache(), clearSingleEventCache(event._id)]);
 
@@ -172,6 +162,8 @@ export async function deleteEvent(req, eventId, { reason } = {}) {
 
   event.deletedAt = new Date();
   await event.save();
+  // Deleting an upcoming event cancels it for anyone holding a ticket.
+  if (event.status !== "cancelled" && !eventHasEnded(event)) await cancelEventSales(event);
   await Promise.all([clearEventsCache(), clearSingleEventCache(event._id)]);
 
   await recordAudit({
@@ -194,21 +186,32 @@ export async function verifyOrganizer(req, adminId, { verified, note } = {}) {
     throw new AppError("verified must be true or false", 400);
   }
 
-  const profile = await AdminProfile.findById(id);
-  if (!profile) throw new AppError("Organizer not found", 404);
+  const reason = verified ? "" : note || "";
+  // The document as it was, taken in the same step as the change, so a repeated
+  // or simultaneous decision is told only once.
+  const previous = await AdminProfile.findByIdAndUpdate(id, {
+    $set: {
+      isVerified: verified,
+      verifiedAt: verified ? new Date() : null,
+      verifiedBy: verified ? actor(req).id || null : null,
+      verificationNote: note || "",
+      rejectionReason: reason,
+      approvalRequestedAt: null,
+      approvalEventId: null,
+    },
+  }).lean();
+  if (!previous) throw new AppError("Organizer not found", 404);
+  const profile = { ...previous, isVerified: verified };
+  const changed =
+    Boolean(previous.isVerified) !== verified ||
+    (previous.rejectionReason || "") !== reason ||
+    Boolean(previous.approvalRequestedAt);
 
   const before = {
-    isVerified: profile.isVerified,
-    verificationNote: profile.verificationNote,
-    rejectionReason: profile.rejectionReason,
+    isVerified: previous.isVerified,
+    verificationNote: previous.verificationNote,
+    rejectionReason: previous.rejectionReason,
   };
-
-  profile.isVerified = verified;
-  profile.verifiedAt = verified ? new Date() : null;
-  profile.verifiedBy = verified ? actor(req).id || null : null;
-  profile.verificationNote = note || "";
-  profile.rejectionReason = verified ? "" : note || "";
-  await profile.save();
 
   await recordAudit({
     req,
@@ -219,7 +222,9 @@ export async function verifyOrganizer(req, adminId, { verified, note } = {}) {
     metadata: { before, after: { isVerified: verified }, note: note || "" },
   });
 
-  return { id: String(profile._id), verified: Boolean(profile.isVerified) };
+  if (changed) await organizerDecided(profile.userId, { profileId: String(profile._id), verified, reason });
+
+  return { id: String(profile._id), verified };
 }
 
 export async function updateOrganizerStatus(req, adminId, { status } = {}) {
@@ -241,6 +246,8 @@ export async function updateOrganizerStatus(req, adminId, { status } = {}) {
   user.status = status;
   if (status !== "active") user.refreshTokens = [];
   await user.save();
+  if (status !== "active") await endAppSessions(user._id);
+  forgetAccount(user._id);
 
   await recordAudit({
     req,
@@ -322,6 +329,9 @@ export async function updateUser(req, userId, { status, role } = {}) {
     user.role = role;
   }
 
+  // Re-activating a deleted account restores it.
+  if (status === "active") user.deletedAt = null;
+
   if (status !== undefined && status !== user.status) {
     if (user.role === "super_admin" && status !== "active") {
       const remaining = await activeSuperAdminCount(user._id);
@@ -334,6 +344,8 @@ export async function updateUser(req, userId, { status, role } = {}) {
   }
 
   await user.save();
+  if (user.status !== "active") await endAppSessions(user._id);
+  forgetAccount(user._id);
 
   await recordAudit({
     req,
@@ -365,6 +377,8 @@ export async function deleteUser(req, userId, { reason } = {}) {
   user.status = "banned";
   user.refreshTokens = [];
   await user.save();
+  await endAppSessions(user._id);
+  forgetAccount(user._id);
 
   await recordAudit({
     req,
@@ -383,58 +397,88 @@ export async function deleteUser(req, userId, { reason } = {}) {
 export async function markOrderPaid(req, orderId, { note, reference } = {}) {
   const id = oid(orderId, "order id");
   const order = await loadOrder(id);
-  if (order.status !== "pending") {
+  const wasExpired = order.status === "expired";
+  if (order.status !== "pending" && !wasExpired) {
     throw new AppError(
-      `Only a pending order can be marked paid (current status: ${order.status}).`,
+      `Only a pending or expired order can be marked paid (current status: ${order.status}).`,
       409,
     );
   }
-  if (order.expiresAt && new Date(order.expiresAt).getTime() < Date.now()) {
-    throw new AppError("This order has expired; the buyer must rebook.", 400);
+  const cleanNote = String(note || "").trim();
+  const cleanReference = String(reference || "").trim();
+  // A paid-late order is an exception, so the reason must be written down.
+  const lapsed =
+    order.expiresAt && new Date(order.expiresAt).getTime() < Date.now();
+  if ((wasExpired || lapsed) && !cleanNote) {
+    throw new AppError(
+      "Write a reason for approving an order whose hold has expired.",
+      400,
+    );
+  }
+  if (cleanReference && (await isReceiptUsed(cleanReference, { exceptId: order._id }))) {
+    throw new AppError("That receipt reference is already used.", 409);
   }
 
-  const setting = await getPlatformSetting();
-  const commission = await commissionFor(order, setting);
+  // An expired order gave its seats back, so they must be taken again.
+  const tierId = order.ticketId?._id || order.ticketId;
+  let seatsRetaken = 0;
+  if (wasExpired) {
+    if (!(await reserveSeats(tierId, order.quantity))) {
+      throw new AppError(
+        "This ticket type no longer has enough seats left, so the order cannot be approved.",
+        409,
+      );
+    }
+    seatsRetaken = order.quantity;
+  }
+
+  const commission = await commissionFor(order);
   const update = {
     status: "paid",
     isVerified: true,
     commissionRate: commission.rate,
     commissionAmount: commission.amount,
   };
-  if (reference) update.referenceId = String(reference).trim();
+  if (cleanReference) update.referenceId = cleanReference;
 
   let updated;
   try {
     updated = await UserTicketModel.findOneAndUpdate(
-      { _id: order._id, status: "pending" },
+      { _id: order._id, status: order.status },
       { $set: update },
       { new: true, runValidators: true },
     );
   } catch (error) {
+    if (seatsRetaken) await releaseSeats(tierId, seatsRetaken);
     if (error.code === 11000) {
       throw new AppError("That receipt reference is already used.", 409);
     }
     throw error;
   }
   if (!updated) {
-    throw new AppError("This order is no longer pending.", 409);
+    if (seatsRetaken) await releaseSeats(tierId, seatsRetaken);
+    throw new AppError("This order changed while you were approving it. Open it again.", 409);
   }
 
   await refreshOrderCaches(order);
+  await orderPaid(order._id);
   await recordAudit({
     req,
     action: "order.mark_paid",
     entityType: "order",
     entityId: String(order._id),
-    message: `Order ${order.orderNo} marked paid manually`,
+    message: `Order ${order.orderNo} marked paid manually${
+      wasExpired ? " after its hold expired" : ""
+    }`,
     metadata: {
       before: order.status,
       after: "paid",
       amount: order.totalAmount,
       commissionRate: commission.rate,
       commissionAmount: commission.amount,
-      note: note || "",
-      reference: reference || "",
+      note: cleanNote,
+      reference: cleanReference,
+      seatsRetaken,
     },
   });
 

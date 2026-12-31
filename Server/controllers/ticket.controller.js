@@ -1,3 +1,5 @@
+import { ReservationModel } from "../models/reservation.model.js";
+import { paidSalesBlocked } from "../service/paidSaleApproval.service.js";
 import catchAsync from "../errors/catchAsync.js";
 import mongoose from "mongoose";
 import redisClient, {
@@ -13,7 +15,6 @@ import { UserTicketModel } from "../models/userTicket.model.js";
 import Transaction from "../models/transaction.model.js";
 import { nanoid } from "nanoid";
 import {
-  MAX_FREE_PER_EVENT,
   freeTicketsHeld,
   remainingFreeAllowance,
 } from "../service/freeTickets.service.js";
@@ -26,7 +27,7 @@ import { AdminProfile } from "../models/adminProfile.model.js";
 import { Event } from "../models/events.model.js";
 import { adminOwnsEvent } from "../utils/adminOwnership.js";
 import QRCode from "qrcode";
-import { amountsMatch } from "../utils/amount.js";
+import { amountPaidMatches } from "../utils/amount.js";
 import { logVerificationFailure } from "../service/verificationLog.service.js";
 import EventService from "../service/event.service.js";
 import {
@@ -36,18 +37,26 @@ import {
 import {
   getExpectedReceiver,
   nameMatchesAny,
+  wrongReceiverMessage,
   receiverAccountMatches,
   resolveReceiver,
 } from "../service/receiver.service.js";
 import { recordAudit } from "../service/audit.service.js";
 import { AddonOrder } from "../models/addonOrder.model.js";
 import { resolveReferral } from "../service/referral.service.js";
+import { ticketScanDetails } from "../service/scanDetails.service.js";
 import { formIsOn, readAnswers } from "../utils/registrationForm.js";
 import {
   releaseSeats,
   reserveSeats,
   seatChange,
 } from "../service/orderSeats.service.js";
+import { organizerProblem } from "../service/organizerStatus.service.js";
+import { eventIsCancelled, gateProblem, salesProblem } from "../utils/eventAccess.js";
+import { receiptTimestamp } from "../service/doorSale.service.js";
+import { organizerRate } from "../service/money.service.js";
+import { getLimits } from "../service/platformLimits.service.js";
+import { orderPaid } from "../service/telegramNotify.service.js";
 import {
   checkInSeat,
   parseSeatToken,
@@ -64,18 +73,45 @@ export const purchaseTicket = async (req, res) => {
   if (!Number.isInteger(quantity) || quantity <= 0)
     return res.status(400).json({ message: "Invalid quantity" });
 
+  // Seats taken but not yet belonging to a saved order.
+  let heldSeats = 0;
+  let userTicketId = null;
+
   try {
-    // Free tickets are capped per person so one account cannot take them all.
+    const limits = await getLimits();
     const tier = await TicketModel.findById(ticketId)
       .select("price eventId")
       .lean();
+    if (tier) {
+      const event = await Event.findById(tier.eventId).select("status dates deletedAt adminId").lean();
+      const problem = salesProblem(event) || (await organizerProblem(event));
+      if (problem) return res.status(409).json({ message: problem });
+    }
+    if (tier && tier.price > 0) {
+      // The final check: whatever a save let through, or an approval taken back
+      // later, an unapproved Telegram organizer never takes a buyer's money.
+      if (await paidSalesBlocked(tier.eventId)) {
+        return res.status(409).json({ message: "Paid tickets for this event are not on sale right now" });
+      }
+      const tierIds = await TicketModel.find({ eventId: tier.eventId }).distinct("_id");
+      const waiting = await UserTicketModel.countDocuments({
+        userId,
+        ticketId: { $in: tierIds },
+        status: "pending",
+        expiresAt: { $gt: new Date() },
+      });
+      if (waiting >= limits.pendingOrdersPerEvent) {
+        return res.status(429).json({ message: "You already have unpaid orders for this event. Pay for one of them or wait for it to expire." });
+      }
+    }
+    // Free tickets are capped per person so one account cannot take them all.
     if (tier && tier.price === 0) {
       const allowed = await remainingFreeAllowance(userId, tier.eventId);
       if (quantity > allowed) {
         return res.status(400).json({
           message:
             allowed === 0
-              ? `You already have the maximum of ${MAX_FREE_PER_EVENT} free tickets for this event`
+              ? `You already have the maximum of ${limits.freeTicketsPerEvent} free tickets for this event`
               : `You can get ${allowed} more free ticket${allowed === 1 ? "" : "s"} for this event`,
         });
       }
@@ -115,12 +151,14 @@ export const purchaseTicket = async (req, res) => {
       if (!exists) return res.status(404).json({ message: "Ticket not found" });
       return res.status(400).json({ message: "Not enough tickets available" });
     }
+    heldSeats = quantity;
 
     const orderNo = `ORD-${nanoid(10)}`;
     const totalAmount = ticket.price * quantity;
+    if (res.locals) res.locals.activityRef = `${orderNo} · ${totalAmount} Birr`;
     const isFree = totalAmount === 0;
 
-    const userTicketId = new mongoose.Types.ObjectId();
+    userTicketId = new mongoose.Types.ObjectId();
     const qrPayload = JSON.stringify({
       userTicketId: userTicketId,
       token: orderNo,
@@ -150,7 +188,7 @@ export const purchaseTicket = async (req, res) => {
       qrCode,
       phone: phone || "",
       status: isFree ? "paid" : "pending",
-      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      expiresAt: new Date(Date.now() + limits.holdMinutes * 60 * 1000),
       ...(answered && { attendees: answered }),
       ...(referral && {
         referral: {
@@ -161,18 +199,20 @@ export const purchaseTicket = async (req, res) => {
       }),
     });
 
+    heldSeats = 0;
+
     // Two simultaneous requests can both pass the check above; undo the
     // later one if the person ended up over the limit.
     if (isFree) {
       const held = await freeTicketsHeld(userId, ticket.eventId);
-      if (held > MAX_FREE_PER_EVENT) {
+      if (held > limits.freeTicketsPerEvent) {
         await UserTicketModel.deleteOne({ _id: userTicket._id });
         await TicketModel.updateOne(
           { _id: ticketId },
           { $inc: { availableQuantity: quantity } },
         );
         return res.status(400).json({
-          message: `You already have the maximum of ${MAX_FREE_PER_EVENT} free tickets for this event`,
+          message: `You already have the maximum of ${limits.freeTicketsPerEvent} free tickets for this event`,
         });
       }
     }
@@ -235,10 +275,28 @@ export const purchaseTicket = async (req, res) => {
       console.error("Error sending admin purchase notification:", notifErr);
     }
 
+    if (isFree) await orderPaid(userTicket._id);
+
     res.status(201).json({ success: true, userTicket });
   } catch (error) {
-    console.error("purchaseTicket error:", error.message);
-    res.status(500).json({ success: false, message: error.message });
+    console.error("purchaseTicket error:", error);
+    if (heldSeats) {
+      try {
+        // The order may have been saved even though saving reported an error.
+        // Remove it first, or the expiry sweep would return its seats again.
+        if (userTicketId) await UserTicketModel.deleteOne({ _id: userTicketId });
+        await TicketModel.updateOne(
+          { _id: ticketId },
+          { $inc: { availableQuantity: heldSeats } },
+        );
+      } catch (e) {
+        console.error("Could not return seats:", ticketId, heldSeats, e.message);
+      }
+    }
+    res.status(500).json({
+      success: false,
+      message: "Could not create your order. Please try again.",
+    });
   }
 };
 
@@ -270,7 +328,8 @@ export const getTickets = async (req, res) => {
 
     res.status(200).json({ success: true, events: tickets });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("ticket read failed:", error);
+    res.status(500).json({ message: "Could not load your tickets. Please try again." });
   }
 };
 
@@ -330,7 +389,8 @@ export const getTicketsInfo = async (req, res) => {
 
     res.status(200).json({ success: true, ticket });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("ticket read failed:", error);
+    res.status(500).json({ message: "Could not load your tickets. Please try again." });
   }
 };
 
@@ -472,6 +532,7 @@ export const updateTicketStatus = async (req, res) => {
         .json({ success: false, message: "This order just changed, try again" });
     }
     if (change === "release") await releaseSeats(tierId, quantity);
+    if (status === "paid") await orderPaid(ticket._id);
 
     await Promise.all([
       clearTicketCache(ticket.userId),
@@ -491,7 +552,7 @@ export const updateTicketStatus = async (req, res) => {
 
     res.status(200).json({ success: true, ticket });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "We could not check this payment. Please try again in a moment." });
   }
 };
 
@@ -568,6 +629,9 @@ export const verifyTicket = async (req, res) => {
     if (userTicket.status === "cancelled")
       return fail(400, "TICKET_CANCELLED", "This ticket was cancelled");
 
+    if (userTicket.status === "refunded")
+      return fail(400, "TICKET_REFUNDED", "This order was refunded");
+
     // The seats were released when it expired, so it can no longer be paid.
     if (userTicket.status === "expired")
       return fail(
@@ -585,6 +649,9 @@ export const verifyTicket = async (req, res) => {
       );
     }
     const { eventInfo, adminProfile } = expected;
+    if (eventIsCancelled(eventInfo) || eventInfo?.deletedAt) {
+      return fail(409, "EVENT_CANCELLED", "This event was cancelled. Do not pay; if you already did, contact the organizer.");
+    }
     const EXPECTED_RECEIVERS = expected.receiverNames;
 
     // verification
@@ -623,7 +690,7 @@ export const verifyTicket = async (req, res) => {
       return fail(
         400,
         "RECEIVER_NAME_MISMATCH",
-        "Invalid receiver name on receipt",
+        wrongReceiverMessage(receipt.creditedPartyName, EXPECTED_RECEIVERS),
         {
           expectedReceiver: EXPECTED_RECEIVERS.join(", "),
           receiptReceiver: receipt.creditedPartyName,
@@ -642,13 +709,21 @@ export const verifyTicket = async (req, res) => {
       );
     }
 
-    if (!amountsMatch(receipt.settledAmount, TOTAL_AMOUNT)) {
+    if (!amountPaidMatches(receipt.settledAmount, TOTAL_AMOUNT, (await getLimits()).overpayBirr)) {
       return fail(
         400,
         "AMOUNT_MISMATCH",
         `Invalid amount. Expected ${TOTAL_AMOUNT}, but receipt shows ${receipt.settledAmount}`,
         { expectedAmount: TOTAL_AMOUNT, receiptAmount: receipt.settledAmount },
       );
+    }
+
+    // An old payment must not pay for a new order.
+    const paidAt = receiptTimestamp(receipt);
+    const orderedAt = userTicket.createdAt ?? userTicket.purchasedAt;
+    const early = (await getLimits()).paymentBeforeOrderHours * 3_600_000;
+    if (paidAt && orderedAt && paidAt.getTime() < new Date(orderedAt).getTime() - early) {
+      return fail(400, "RECEIPT_TOO_OLD", "This payment was made before this order. Contact the organizer if you believe it is right.");
     }
 
     if (!receipt.receiptNo) {
@@ -676,6 +751,14 @@ export const verifyTicket = async (req, res) => {
       );
     }
 
+    // A receipt that paid for a club table cannot also pay for a ticket.
+    if (await ReservationModel.exists({ referenceId })) {
+      return fail(400, "RECEIPT_ALREADY_USED", "This receipt has already been used.", {
+        receiptNo: receipt.receiptNo,
+        usedBy: "club_reservation",
+      });
+    }
+
     // A receipt that paid for event add-ons cannot also pay for a ticket.
     if (await AddonOrder.exists({ referenceId })) {
       return fail(
@@ -686,19 +769,33 @@ export const verifyTicket = async (req, res) => {
       );
     }
 
+    if (res.locals) res.locals.activityRef = `${userTicket.orderNo} · ${userTicket.totalAmount} Birr`;
+
     // Mark ticket as paid, remembering which Telebirr number got the money.
     const paidTo = resolveReceiver(
       receipt.creditedPartyName,
       adminProfile.paymentMethods,
       bank,
     );
-    const updatedTicket = await UserTicketModel.findByIdAndUpdate(
-      userTicketId,
+    // Only an order still holding its seats may become paid. The check can take
+    // long enough for the hold to run out, so then the seats are taken again.
+    let holding = "pending";
+    const latest = await UserTicketModel.findById(userTicketId).select("status quantity ticketId").lean();
+    if (latest?.status === "expired") {
+      if (!(await reserveSeats(latest.ticketId?._id ?? latest.ticketId, latest.quantity))) {
+        return fail(409, "SOLD_OUT_AFTER_EXPIRY", "The payment window ran out and the tickets sold out. Contact the organizer with your receipt.");
+      }
+      holding = "expired";
+    }
+    const updatedTicket = await UserTicketModel.findOneAndUpdate(
+      { _id: userTicketId, status: holding },
       {
         status: "paid",
         isVerified: true,
         receiptUrl,
         referenceId,
+        // Kept on the order, so changing the rate later leaves past sales alone.
+        commissionRate: await organizerRate(eventInfo?.adminId),
         ...(paidTo ? { paidTo } : {}),
       },
       { new: true },
@@ -711,6 +808,11 @@ export const verifyTicket = async (req, res) => {
       },
     });
 
+    if (!updatedTicket) {
+      if (holding === "expired") await releaseSeats(latest.ticketId?._id ?? latest.ticketId, latest.quantity);
+      return fail(409, "ORDER_CHANGED", "This order changed while the payment was checked. Please try again.");
+    }
+
     // Create the verified Transaction record
     await Transaction.create({
       user: userId,
@@ -722,6 +824,7 @@ export const verifyTicket = async (req, res) => {
 
     await clearTicketCache(userId);
     await clearTicketInfoCache(userTicketId);
+    await orderPaid(updatedTicket._id);
 
     // Notify Admin of verification
     try {
@@ -789,7 +892,7 @@ export const verifyTicket = async (req, res) => {
     });
     console.error("verifyTicket error:", error.message);
     console.error(error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Something went wrong. Please try again." });
   }
 };
 
@@ -797,13 +900,8 @@ export const scanTicket = catchAsync(async (req, res, next) => {
   const { userTicketId, token } = req.body;
   const scannerUserId = req.user.id;
 
-  if (!userTicketId || !token) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid QR payload format.",
-    });
-  }
-  if (!token) {
+  // Text only: an object here would become part of the database search.
+  if (!userTicketId || typeof token !== "string" || !token) {
     return res.status(400).json({
       success: false,
       message: "Invalid QR payload format.",
@@ -832,7 +930,7 @@ export const scanTicket = catchAsync(async (req, res, next) => {
     .lean();
   if (scanned?.ticketId?.eventId) {
     const scannedEvent = await Event.findById(scanned.ticketId.eventId)
-      .select("adminId")
+      .select("adminId status dates deletedAt")
       .lean();
     if (!scannedEvent || !(await adminOwnsEvent(scannerUserId, scannedEvent))) {
       return res.status(403).json({
@@ -840,6 +938,8 @@ export const scanTicket = catchAsync(async (req, res, next) => {
         message: "This ticket is for another organizer's event",
       });
     }
+    const closed = gateProblem(scannedEvent, Date.now(), (await getLimits()).gateGraceHours);
+    if (closed) return res.status(409).json({ success: false, message: closed });
   }
 
   if (seatScan) {
@@ -850,9 +950,11 @@ export const scanTicket = catchAsync(async (req, res, next) => {
         .json({ success: false, message: "Ticket not found" });
     }
     if (result === "used") {
-      return res
-        .status(409)
-        .json({ success: false, message: "Ticket already scanned" });
+      return res.status(409).json({
+        success: false,
+        message: "Ticket already scanned",
+        scan: await ticketScanDetails(order, 1),
+      });
     }
     if (result !== "ok") {
       return res.status(403).json({
@@ -860,17 +962,20 @@ export const scanTicket = catchAsync(async (req, res, next) => {
         message: `Ticket cannot be checked in (status: ${order.status}, verified: ${order.isVerified})`,
       });
     }
+    const seatDetails = await ticketScanDetails(order, 1);
     await order.populate({ path: "ticketId", select: "name" });
     return res.status(200).json({
       success: true,
+      scan: seatDetails,
       message: `Admit 1 person (${order.seatCheckIns.length} of ${order.quantity} in)`,
       userTicket: { ...order.toObject(), quantity: 1 },
     });
   }
 
-  const userTicket = await UserTicketModel.findOneAndUpdate(
+  // The very ticket whose owner was checked above, never a second search.
+  const userTicket = scanned && await UserTicketModel.findOneAndUpdate(
     {
-      orderNo: token,
+      _id: scanned._id,
       status: "paid",
       isVerified: true,
       "checked.checkedIn": false,
@@ -899,6 +1004,7 @@ export const scanTicket = catchAsync(async (req, res, next) => {
           email: invitation.email,
           phone: invitation.phone,
           checkedInAt: invitation.checkedInAt,
+          eventName: result.eventName,
         },
       });
     }
@@ -919,7 +1025,7 @@ export const scanTicket = catchAsync(async (req, res, next) => {
     if (error instanceof InvitationError) {
       return res
         .status(error.status)
-        .json({ success: false, message: error.message });
+        .json({ success: false, message: "Something went wrong. Please try again." });
     }
     throw error;
   }
@@ -942,6 +1048,7 @@ export const scanTicket = catchAsync(async (req, res, next) => {
       return res.status(409).json({
         success: false,
         message: "Ticket already scanned",
+        scan: await ticketScanDetails(existing),
         scannedAt: existing.checked.checkedInAt,
         scannedBy: existing.checked.checkedInBy,
       });
@@ -953,15 +1060,17 @@ export const scanTicket = catchAsync(async (req, res, next) => {
   }
   // Some of the group may already be inside on their own seat QRs.
   const admit = userTicket.quantity - (userTicket.seatCheckIns?.length ?? 0);
+  const scan = await ticketScanDetails(userTicket, admit);
   // The usual answer is unchanged; only a partly-entered group says more.
   if (admit === userTicket.quantity) {
     return res
       .status(200)
-      .json({ success: true, message: "Checked in", userTicket });
+      .json({ success: true, message: "Checked in", userTicket, scan });
   }
   return res.status(200).json({
     success: true,
     message: `Admit ${admit} only (the others are already in)`,
+    scan,
     userTicket: { ...userTicket.toObject(), quantity: admit },
   });
 });

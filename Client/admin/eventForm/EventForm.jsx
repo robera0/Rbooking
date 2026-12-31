@@ -112,7 +112,7 @@ const EventForm = ({
       </div>
 
       {bottomBar && (
-        <div className="fixed inset-x-0 bottom-0 z-[60] flex items-center gap-3 border-t border-white/[0.1] bg-[#15171a]/95 px-4 py-3 backdrop-blur lg:hidden">{bottomBar}</div>
+        <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-[60] flex items-center gap-3 border-t border-white/[0.1] bg-[#15171a]/95 px-4 py-3 backdrop-blur lg:hidden">{bottomBar}</div>
       )}
     </div>
   );

@@ -11,6 +11,7 @@ import {
 
 import { authenticateTokenMiddleware } from "../middlewares/authenticateToken.js";
 import { requireRole } from "../middlewares/requireRole.js";
+import { telegramPurchaseRule, telegramVerifyRule } from "../middlewares/telegramPayment.js";
 
 const ticketRouter = express.Router();
 
@@ -30,11 +31,13 @@ ticketRouter.get(
 ticketRouter.post(
   "/ticket/:ticketId/purchase",
   authenticateTokenMiddleware,
+  telegramPurchaseRule,
   purchaseTicket,
 );
 ticketRouter.post(
   "/ticket/:userTicketId/verify",
   authenticateTokenMiddleware,
+  telegramVerifyRule,
   verifyTicket,
 );
 // Changing an order's status affects money and check-in state, so it needs a

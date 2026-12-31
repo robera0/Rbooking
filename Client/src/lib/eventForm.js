@@ -70,12 +70,6 @@ export function formatDate(v, now = new Date()) {
   });
 }
 
-export function formatTime(t) {
-  if (!t || !/^\d{2}:\d{2}$/.test(t)) return "";
-  const [h, m] = t.split(":").map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
-}
-
 export function timeOptions(stepMinutes = 15) {
   const out = [];
   for (let mins = 0; mins < 24 * 60; mins += stepMinutes) {

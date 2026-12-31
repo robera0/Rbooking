@@ -74,6 +74,11 @@ export const nameMatches = (receiptName, expectedName) => {
 export const nameMatchesAny = (receiptName, expectedNames = []) =>
   expectedNames.some((name) => nameMatches(receiptName, name));
 
+// Says what does not fit, so a buyer who did pay knows whom to ask instead of
+// sending the same receipt again and again.
+export const wrongReceiverMessage = (receiptName, expectedNames = []) =>
+  `This receipt shows the money went to "${String(receiptName ?? "").trim() || "someone else"}", but this organizer's account name is "${expectedNames.join('" or "')}". Do not pay again. If you sent it to the account shown here, contact the organizer.`;
+
 // Which of the organizer's Telebirr numbers a receipt was paid to, judged by
 // the holder name on the receipt. Returns null when none match.
 // If more than one number matches (two numbers held under the same name),

@@ -182,6 +182,9 @@ export default function DoorSale({ apiBase = ORGANIZER_DOOR_SALE }) {
           <p className="flex items-center gap-2 text-lg font-bold text-green-400">
             <CheckCircle size={20} /> Paid and checked in
           </p>
+          {outcome.sale.payer && (
+            <p className="text-base font-bold">Paid by {outcome.sale.payer}</p>
+          )}
           <p className="text-sm">
             {outcome.sale.quantity} × {outcome.sale.ticketName} · {money(outcome.sale.total)}
           </p>

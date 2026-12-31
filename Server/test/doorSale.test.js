@@ -212,7 +212,7 @@ describe("door sale (database)", () => {
     const a = await organizer();
     const b = await organizer();
     const err = await code(
-      sellAtDoor({ staffUserId: b.staff, ticketId: a.tier._id, receiptInput: "https://x.et/r/1" }, { verify: stub() }),
+      sellAtDoor({ staffUserId: b.staff, ticketId: a.tier._id, receiptInput: "https://transactioninfo.ethiotelecom.et/r/1" }, { verify: stub() }),
     );
     assert.equal(err, "NOT_YOUR_EVENT");
   });
@@ -221,7 +221,7 @@ describe("door sale (database)", () => {
     const o = await organizer();
     const superUser = oid();
     const sale = await sellAtDoor(
-      { staffUserId: superUser, ticketId: o.tier._id, receiptInput: "https://x.et/r/1", allEvents: true },
+      { staffUserId: superUser, ticketId: o.tier._id, receiptInput: "https://transactioninfo.ethiotelecom.et/r/1", allEvents: true },
       { verify: stub() },
     );
     assert.equal(sale.quantity, 2);
@@ -229,7 +229,7 @@ describe("door sale (database)", () => {
     assert.equal(String(saved.soldBy), String(superUser));
     const wrong = await code(
       sellAtDoor(
-        { staffUserId: superUser, ticketId: o.tier._id, receiptInput: "https://x.et/r/2", allEvents: true },
+        { staffUserId: superUser, ticketId: o.tier._id, receiptInput: "https://transactioninfo.ethiotelecom.et/r/2", allEvents: true },
         { verify: stub({ creditedPartyName: "Somebody Else" }) },
       ),
     );

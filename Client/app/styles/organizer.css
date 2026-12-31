@@ -1,0 +1,167 @@
+/* Sales, the door, and the shared event form. */
+.sales-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.sales-head img {
+  width: 52px;
+  height: 64px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.sales-head h1 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.sales-head p {
+  color: var(--muted);
+  font-size: 14.5px;
+}
+.big {
+  margin-top: 30px;
+  font-size: 52px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.big-note {
+  margin: 6px 0 26px;
+  color: var(--muted);
+}
+.sold-row {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.sold-row p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sold-row span {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bar {
+  height: 10px;
+  margin-top: 9px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+}
+.flag {
+  margin-top: 14px;
+  font-weight: 600;
+}
+
+.notice {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.notice strong,
+.notice span {
+  display: block;
+  color: #fff;
+}
+.hint {
+  margin-top: 8px;
+}
+.org-list h2 {
+  margin-top: 16px;
+}
+fieldset.card {
+  padding: 14px 0 6px;
+  border-top: 1px solid var(--line);
+}
+.card .field {
+  margin-top: 12px;
+}
+.adders {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  margin-top: 6px;
+}
+.adders .link {
+  color: var(--link);
+}
+.photo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  margin-top: 16px;
+  border-radius: 10px;
+  background: var(--bar);
+  font-weight: 600;
+}
+.photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo img + span {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #121417cc;
+  font-size: 14px;
+}
+
+/* Read at arm's length, at night: solid colours. */
+.verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 36px 20px;
+  border-radius: 14px;
+  text-align: center;
+}
+.verdict h1 {
+  margin-top: 10px;
+  font-size: 33px;
+}
+.verdict.admit {
+  background: var(--good);
+  color: #08210a;
+}
+.verdict.refused {
+  background: #b91c1c;
+}
+.verdict.unknown,
+.verdict.repeat {
+  background: #4b5563;
+}
+main .verdict .button.secondary {
+  background: #ffffff2e;
+}
+.verdict .button {
+  flex: none;
+}
+.count {
+  font-size: 22px;
+}
+.camera {
+  overflow: hidden;
+  border-radius: 14px;
+  background: #000;
+}

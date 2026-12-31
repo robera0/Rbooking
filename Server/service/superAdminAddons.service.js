@@ -24,7 +24,12 @@ export async function updateAddonSettings(req, body) {
   const before = (await getPlatformSetting()).addons;
 
   const $set = { updatedBy: req.user?.id || null };
-  for (const [group, fields] of Object.entries(patch)) {
+  const { packages, ...groups } = patch;
+  if (packages) {
+    $set["addons.packages"] = packages;
+    $set["addons.packagesSaved"] = true;
+  }
+  for (const [group, fields] of Object.entries(groups)) {
     for (const [field, value] of Object.entries(fields)) {
       $set[`addons.${group}.${field}`] = value;
     }

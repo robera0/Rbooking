@@ -23,6 +23,9 @@ import {
 } from "../service/superAdminConsole.service.js";
 import { parsePagination, pageMeta, parseBoolean } from "../utils/pagination.js";
 import { parseRange } from "../utils/dateRange.js";
+import { getActivityFeed, getOrderTimeline } from "../service/activityFeed.service.js";
+import { getLimits, saveSettings } from "../service/platformLimits.service.js";
+import { LIMIT_FIELDS } from "../utils/platformLimits.js";
 
 const ok = (res, data, meta) =>
   res.status(200).json({
@@ -110,6 +113,7 @@ export const organizers = catchAsync(async (req, res) => {
   const { rows, total } = await listOrganizers({
     q: req.query.q,
     verified: parseBoolean(req.query.verified),
+    waiting: parseBoolean(req.query.waiting),
     status: req.query.status,
     page,
     limit,
@@ -193,6 +197,19 @@ export const revenueByOrganizer = catchAsync(async (req, res) => {
   return ok(res, await getRevenueByOrganizer({ from, to }));
 });
 
+export const updateSettings = catchAsync(async (req, res) =>
+  ok(res, await saveSettings(req, req.body)),
+);
+
+export const activityFeed = catchAsync(async (req, res) => {
+  const { date, category, outcome, q, page } = req.query;
+  return ok(res, await getActivityFeed({ date, category, outcome, q, page }));
+});
+
+export const orderTimeline = catchAsync(async (req, res) =>
+  ok(res, await getOrderTimeline(req.params.orderId)),
+);
+
 export const settings = catchAsync(async (req, res) => {
   const setting = await getPlatformSetting();
   return ok(res, {
@@ -201,7 +218,10 @@ export const settings = catchAsync(async (req, res) => {
     timezone: setting?.timezone || "Africa/Addis_Ababa",
     supportEmail: setting?.supportEmail || "",
     allowManualPayments: Boolean(setting?.allowManualPayments),
+    telegramPayment: setting?.telegramPayment || "in_app",
     addons: setting?.addons,
+    limits: await getLimits(),
+    limitFields: LIMIT_FIELDS,
   });
 });
 

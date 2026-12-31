@@ -10,7 +10,8 @@ import EmptyState from "../components/common/EmptyState";
 import StatusChip from "../components/common/StatusChip";
 import AddonSettingsCard from "../components/addons/AddonSettingsCard";
 import AddonOrderDrawer from "../components/addons/AddonOrderDrawer";
-import { ADDON_STATUS_LABELS, ADDON_TYPE_LABELS } from "../constants";
+import { ADDON_STATUS_LABELS } from "../constants";
+import { itemLabel } from "../../lib/addonPackages";
 import { formatBirr } from "../utils/format";
 import { getAddonOrder, getAddonOrders } from "../services/addons.service";
 
@@ -95,7 +96,7 @@ export default function AddonsPage() {
                     <p className="truncate text-sm font-black uppercase tracking-tight text-white">{order.eventName}</p>
                     <p className="mt-1 truncate text-xs text-gray-500">
                       {order.organizer?.name || "Organizer"} -{" "}
-                      {order.items.map((i) => `${ADDON_TYPE_LABELS[i.type]} x ${i.quantity}`).join(", ")}
+                      {order.items.map(itemLabel).join(", ")}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

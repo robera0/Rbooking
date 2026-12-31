@@ -23,7 +23,6 @@ export const upload = multer({ storage });
 
 export const getProfile = catchAsync(async (req, res, next) => {
   const userId = new mongoose.Types.ObjectId(req.user.id);
-  console.log(userId);
   let profile;
   if (req.user.role === "admin") {
     profile = await AdminProfileService.findOne(userId);
@@ -63,7 +62,6 @@ export const updateUser = catchAsync(async (req, res, next) => {
       paymentMethods,
     } = req.body;
 
-    console.log(req.body);
     // Build avatarUrl/coverPage from the uploaded file (handled by multer, then Cloudinary)
     let avatarUrl;
     let coverPage;
@@ -120,6 +118,7 @@ export const updateUser = catchAsync(async (req, res, next) => {
         address,
         bio,
         avatarUrl,
+        coverPage,
         firstName,
         lastName,
         organizationName,
@@ -133,7 +132,6 @@ export const updateUser = catchAsync(async (req, res, next) => {
       }).filter(([_, v]) => v !== undefined && v !== ""),
     );
 
-    console.log("update profile", updates);
     let updatedProfile;
     if (req.user.role === "admin") {
       updatedProfile = await AdminProfile.findOneAndUpdate(
@@ -165,7 +163,11 @@ export const updateUser = catchAsync(async (req, res, next) => {
       message: "Profile updated successfully",
     });
   } catch (error) {
-    console.log(error.message);
-    res.status(500).json({ message: error.message });
+    if (error.code === 11000) {
+      const taken = Object.keys(error.keyPattern ?? {})[0] === "username" ? "This username is already taken. Try another one." : "These details already belong to another account.";
+      return res.status(409).json({ message: taken });
+    }
+    console.error("Profile update failed:", error);
+    res.status(500).json({ message: "We could not save your profile. Please try again." });
   }
 });

@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from "lucide-react";
-import { formatDate, formatTime, timeOptions } from "@/lib/eventForm";
+import { formatDate, timeOptions } from "@/lib/eventForm";
+import { clockLabel } from "@/lib/timeFormat";
+import { useTimeFormat } from "@/lib/useTimeFormat";
 
 // Our own date and time pickers, in the app's colours, instead of the
 // browser's. Both open in a small panel under the box (a sheet from the bottom
@@ -207,6 +209,7 @@ export const DatePickerField = ({ value, onChange, min = "", disabled, invalid, 
 const TIMES = timeOptions(15);
 
 export const TimePickerField = ({ value, onChange, disabled, invalid, label, isDisabled }) => {
+  const format = useTimeFormat();
   const pop = usePopover();
   const listRef = useRef(null);
 
@@ -231,12 +234,12 @@ export const TimePickerField = ({ value, onChange, disabled, invalid, label, isD
         className={boxClass(pop.open, invalid)}
       >
         <span className={value ? "" : "font-medium text-[#5b6067]"}>
-          {value ? formatTime(value) : "Pick a time"}
+          {value ? clockLabel(value, format) : "Pick a time"}
         </span>
         <Clock size={16} className={pop.open ? "text-[#FF7A00]" : "text-[#8b9097]"} />
       </button>
       {pop.open && (
-        <Panel pop={pop} width={168}>
+        <Panel pop={pop} width={format === "et" ? 228 : 168}>
           <div ref={listRef} className="grid max-h-[264px] gap-0.5 overflow-auto sm:max-h-[264px] max-lg:max-h-[40vh]">
             {TIMES.map((t) => (
               <button
@@ -249,11 +252,15 @@ export const TimePickerField = ({ value, onChange, disabled, invalid, label, isD
                   onChange(t);
                   pop.setOpen(false);
                 }}
-                className={`rounded-[9px] px-3 py-[9px] text-left text-[14px] font-semibold transition disabled:cursor-not-allowed disabled:text-[#4a4f55] ${
+                className={`flex items-center justify-between gap-3 rounded-[9px] px-3 py-[9px] text-left text-[14px] font-semibold transition disabled:cursor-not-allowed disabled:text-[#4a4f55] ${
                   value === t ? "bg-[#FF7A00] font-extrabold text-[#111]" : "text-white hover:bg-white/[0.08]"
                 }`}
               >
-                {formatTime(t)}
+                {clockLabel(t, format)}
+                {/* The other clock beside it, so 1:00 is not taken for 13:00. */}
+                {format === "et" && (
+                  <span className={`text-[13px] font-medium ${value === t ? "text-[#111]" : "text-[#a3a8ae]"}`}>{t}</span>
+                )}
               </button>
             ))}
           </div>

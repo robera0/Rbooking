@@ -27,6 +27,7 @@ import { useService } from "@/Context/ServiceContext";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import { Link } from "react-router-dom";
 import api from "../src/Context/api/api.config";
+import { prepareCover, sendCover } from "@/lib/coverPhoto";
 const inputStyle = {
   background: "rgba(255,255,255,0.05)",
   border: "1px solid rgba(255,255,255,0.08)",
@@ -290,6 +291,16 @@ const RegistrationPage = () => {
     });
   };
 
+  // Made smaller and copied as soon as it is chosen: a large photo is slow to
+  // send, and a phone may stop the browser from reading the original later.
+  const handleCoverPick = async (e) => {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    const { file, problem } = await prepareCover(picked);
+    if (problem) toast.error(problem);
+    else setCoverPageFile(file);
+  };
+
   const handleRemovePayment = (idx) => {
     setFormData((prev) => ({
       ...prev,
@@ -316,6 +327,13 @@ const RegistrationPage = () => {
     return "#22c55e";
   };
 
+  // Goes on after the page has moved to the dashboard.
+  const sendCoverLater = async (file) => {
+    const arrived = await sendCover(file, (body) => api.put("/api/auth/profile", body, { timeout: 60000 }));
+    if (arrived) queryClient.invalidateQueries({ queryKey: ["userProfile"] });
+    else toast.error("Your account is ready, but the cover photo did not arrive. Add it again in your profile.", { duration: 8000 });
+  };
+
   const registerAdminMutation = useMutation({
     mutationFn: async (payload) => {
       //
@@ -323,13 +341,10 @@ const RegistrationPage = () => {
       Object.keys(payload).forEach((key) => {
         if (key === "paymentMethods") {
           formDataToSend.append(key, JSON.stringify(payload[key]));
-        } else if (key !== "coverPage") {
+        } else {
           formDataToSend.append(key, payload[key]);
         }
       });
-      if (coverPageFile) {
-        formDataToSend.append("coverPage", coverPageFile);
-      }
 
       const res = await api.post(`/api/auth/signup/admin`, formDataToSend, {
         headers: { "Content-Type": "multipart/form-data" },
@@ -339,6 +354,7 @@ const RegistrationPage = () => {
 
     onSuccess: () => {
       toast.success("Admin Registered Successfully!");
+      if (coverPageFile) sendCoverLater(coverPageFile);
       setIsLoggedIn(true);
       queryClient.invalidateQueries({ queryKey: ["user"] });
       setFormData({
@@ -706,11 +722,7 @@ const RegistrationPage = () => {
                       accept="image/*"
                       className="hidden"
                       ref={coverInputRef}
-                      onChange={(e) => {
-                        if (e.target.files && e.target.files[0]) {
-                          setCoverPageFile(e.target.files[0]);
-                        }
-                      }}
+                      onChange={handleCoverPick}
                     />
                     <Image
                       size={32}

@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import { UserModel } from "../models/user.model.js";
 import { hashPasswords } from "./password.js";
+import { endAppSessions } from "./appSession.service.js";
+import { endTelegramAccess } from "./telegramAccount.service.js";
 
 export const RESET_TTL_MS = 15 * 60 * 1000;
 export const RESEND_COOLDOWN_MS = 60 * 1000;
@@ -104,4 +106,6 @@ export async function resetPasswordWithToken(token, password, now = Date.now()) 
   if (!user) {
     throw new PasswordResetError(400, "INVALID_LINK", "This link is invalid or has expired");
   }
+  await endAppSessions(user._id);
+  await endTelegramAccess(user._id);
 }

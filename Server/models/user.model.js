@@ -41,6 +41,8 @@ const userSchema = new mongoose.Schema(
     resetToken: String,
     resetTokenExpires: Date,
     lastLoginAt: { type: Date, default: null },
+    // Chosen in the phone app. Telegram keeps its own on its account.
+    language: { type: String, enum: ["en", "am"] },
     // Soft delete: orders and transactions still point at this account.
     deletedAt: { type: Date, default: null },
   },

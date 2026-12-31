@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import ChoiceLine from "@/insights/ChoiceLine";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ShieldCheck,
@@ -7,6 +8,7 @@ import {
   RefreshCcw,
   AlertTriangle,
   UserCheck,
+  BarChart3,
   Copyright,
   Gavel,
   Mail,
@@ -83,8 +85,18 @@ const sections = [
     ],
   },
   {
+    icon: <BarChart3 size={20} />,
+    title: "9. Visit Counting and Screen Recording",
+    body: [
+      `To improve Paysso we count visits to the website, the Telegram app and the phone app. We save the pages you open, where you tap or move the mouse, how far you scroll, what you search for, which form fields were used, errors you meet, your type of device and browser, and the link that brought you here. If you are signed in, the visit is connected to your account so we can help when something goes wrong.`,
+      `We never save passwords, payment details or other text you type into forms as part of this. Single visits are deleted after 180 days at most. Daily totals, which do not name you, are kept.`,
+      `We may also record how the screen is used, including ticket, account and organizer pages, so we can find what is hard to use. Login and sign-up pages are not recorded. What you type is hidden, and on ticket, account and organizer pages so are names, phone numbers, amounts, photos and entry codes. A recording can be connected to your visit. Recordings are kept by PostHog, a company we use for this, on servers outside Ethiopia.`,
+      `You can turn visit counting and recording off at the bottom of this page or in your account settings at any time. We then also delete the earlier visits counted on that device.`,
+    ],
+  },
+  {
     icon: <FileText size={20} />,
-    title: "9. Changes to These Terms",
+    title: "10. Changes to These Terms",
     body: [
       `We may update these Terms from time to time to reflect changes in our practices or for legal, regulatory, or operational reasons. Continued use of the Platform after changes take effect constitutes acceptance of the revised Terms.`,
     ],
@@ -139,7 +151,7 @@ const TermsAndConditions = () => {
           carefully before purchasing tickets or using the Platform.
         </p>
         <p className="mt-4 text-gray-700 text-[10px] font-black uppercase tracking-[0.25em]">
-          Last updated · July 14, 2026
+          Last updated · December 26, 2026
         </p>
       </motion.section>
 
@@ -200,7 +212,7 @@ const TermsAndConditions = () => {
             </div>
           </div>
           <a
-            href="https://www.instagram.com/paysso_event"
+            href="https://www.instagram.com/paysso.et"
             target="_blank"
             rel="noopener noreferrer"
             className="group flex items-center gap-2 px-6 py-3 bg-[#FF7A00] text-black text-[10px] md:text-[11px] font-black uppercase tracking-[0.2em] rounded-full transition-all hover:bg-white active:scale-95 shrink-0"
@@ -213,6 +225,8 @@ const TermsAndConditions = () => {
           </a>
         </div>
       </motion.section>
+
+      <ChoiceLine />
     </div>
   );
 };

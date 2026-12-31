@@ -1,4 +1,5 @@
 import { displayValue } from "@/lib/registrationForm";
+import { tx } from "@/i18n";
 
 const input =
   "w-full min-h-12 rounded-2xl border bg-white/[0.03] px-4 text-base font-medium outline-none focus:border-[#FF7A00]";
@@ -8,7 +9,7 @@ function Question({ field, value, error, onChange, id }) {
   const title = (
     <span className="text-[12px] font-bold text-gray-300">
       {field.label}
-      {field.required ? <span className="text-[#FF7A00]"> *</span> : <span className="font-medium text-gray-600"> (optional)</span>}
+      {field.required ? <span className="text-[#FF7A00]"> *</span> : <span className="font-medium text-gray-600"> {tx("(optional)")}</span>}
     </span>
   );
   if (field.type === "checkbox") {
@@ -73,7 +74,7 @@ export default function GuestDetails({ fields, quantity, guests, onChange, probl
       {Array.from({ length: quantity }, (_, person) => (
         <section key={person} className="space-y-4 rounded-2xl border border-white/10 p-4">
           {quantity > 1 && (
-            <h3 className="text-sm font-black text-[#FF7A00]">Person {person + 1} of {quantity}</h3>
+            <h3 className="text-sm font-black text-[#FF7A00]">{tx("Person {number} of {total}", { number: person + 1, total: quantity })}</h3>
           )}
           {fields.map((field) => (
             <Question
@@ -95,8 +96,8 @@ export function GuestSummary({ fields, quantity, guests, onEdit }) {
   return (
     <div className="mb-8 rounded-2xl border border-white/10 p-4">
       <div className="flex items-center justify-between">
-        <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">Guest details</p>
-        <button type="button" onClick={onEdit} className="min-h-10 px-2 text-xs font-bold text-[#FF7A00]">Edit</button>
+        <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">{tx("Guest details")}</p>
+        <button type="button" onClick={onEdit} className="min-h-10 px-2 text-xs font-bold text-[#FF7A00]">{tx("Edit")}</button>
       </div>
       {Array.from({ length: quantity }, (_, person) => (
         <p key={person} className="truncate text-sm text-gray-300">

@@ -1,12 +1,16 @@
+import { emailProblem, passwordProblem } from "../utils/credentials.js";
+import { accountBlocked } from "../utils/accountState.js";
 import {
   ACCESS_TOKEN_SECRET,
   generateRefreshToken,
   generateAccessToken,
+  MAX_SESSIONS,
   verifyExchangeToken,
 } from "../service/token.js";
 import { hashPasswords, comparePassword } from "../service/password.js";
+import { normalizeMethods, problemWithMethods } from "../service/savePaymentAccounts.service.js";
 import { UserModel } from "../models/user.model.js";
-import { ProfileModel } from "../models/profile.model.js";
+import { createBuyerAccount } from "../service/accountSignup.service.js";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
 import AdminProfileService from "../service/adminProfile.service.js";
@@ -16,25 +20,24 @@ import AppError from "../errors/AppError.js";
 import {
   clearSessionCookies,
   revokeRefreshToken,
+  accessCookieOptions,
+  refreshCookieOptions,
 } from "../utils/sessionCookies.js";
 import mongoose from "mongoose";
 dotenv.config();
 
 const refreshToken_SECRET = process.env.REFRESH_TOKEN_SECRET;
-const isProduction = process.env.NODE_ENV === "production";
 
-// Cookies previously had no maxAge, making them session cookies that were
-// cleared on browser close regardless of the JWTs' own (longer) validity.
-// Set maxAge to match the 3-day token expiry in service/token.js so a
-// session actually lasts 3 days, closed browser or not.
-const COOKIE_MAX_AGE = 3 * 24 * 60 * 60 * 1000;
-const cookieOptions = () => ({
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: isProduction ? "none" : "lax",
-  path: "/",
-  maxAge: COOKIE_MAX_AGE,
-});
+
+// The form sends its payment accounts as text.
+const readMethods = (text) => {
+  try {
+    const methods = JSON.parse(text);
+    return Array.isArray(methods) ? methods.filter((method) => method && typeof method === "object") : [];
+  } catch {
+    return [];
+  }
+};
 
 export const registerAdmin = async (req, res) => {
   try {
@@ -54,34 +57,16 @@ export const registerAdmin = async (req, res) => {
       paymentMethods,
     } = req.body;
 
-    let parsedPaymentMethods = [];
-    if (paymentMethods) {
-      try {
-        parsedPaymentMethods = JSON.parse(paymentMethods);
-      } catch (e) {
-        parsedPaymentMethods = [];
-      }
-    }
-    // Telebirr's receipt API only ever returns the payer's first name, so
-    // a receiver name saved with a surname attached can never match on
-    // verification. The frontend already trims this, but normalize here
-    // too in case a request bypasses it.
-    parsedPaymentMethods = parsedPaymentMethods.map((pm) => ({
-      ...pm,
-      receiverName: pm.receiverName?.trim().split(/\s+/)[0] || "",
-    }));
-
-    // Telebirr is the only provider wired up for payment verification.
-    // The frontend's signup form only offers Telebirr, but enforce it here
-    // too since this endpoint can be hit directly.
-    if (
-      parsedPaymentMethods.length === 0 ||
-      parsedPaymentMethods.some((pm) => pm.provider !== "Telebirr")
-    ) {
+    const sentMethods = readMethods(paymentMethods);
+    // The form asks for a Telebirr account; CBE can be added next to it.
+    if (!sentMethods.some((method) => method.provider === "Telebirr")) {
       return res.status(400).json({
         message: "A Telebirr payment method is required to register",
       });
     }
+    const methodsProblem = problemWithMethods(sentMethods);
+    if (methodsProblem) return res.status(400).json({ message: methodsProblem });
+    const parsedPaymentMethods = normalizeMethods(sentMethods);
 
     let coverPage = "";
     if (req.file) {
@@ -180,8 +165,8 @@ export const registerAdmin = async (req, res) => {
     await revokeRefreshToken(req.cookies?.refreshToken);
 
     res
-      .cookie("accessToken", accessToken, cookieOptions())
-      .cookie("refreshToken", refreshToken, cookieOptions())
+      .cookie("accessToken", accessToken, accessCookieOptions())
+      .cookie("refreshToken", refreshToken, refreshCookieOptions())
       .status(201)
       .json({
         success: true,
@@ -215,41 +200,13 @@ export const register = catchAsync(async (req, res, next) => {
   if ([fullname, email, password].some((value) => typeof value !== "string")) {
     return next(new AppError("Invalid sign up details", 400));
   }
+  const problem = emailProblem(email) || passwordProblem(password);
+  if (problem) return next(new AppError(problem, 400));
 
   const existingUser = await UserService.findByEmail(email);
   if (existingUser) return next(new AppError("Email already exists", 400));
 
-  const hashedPassword = await hashPasswords(password);
-
-  const newUser = await UserService.create({
-    email,
-    password: hashedPassword,
-    role: "user",
-  });
-
-  try {
-    // Generate a unique default username from fullname or email prefix
-    const baseUsername = fullname
-      ? fullname.replace(/\s+/g, "").toLowerCase()
-      : email.split("@")[0];
-    let username = baseUsername;
-    let count = 0;
-    while (await ProfileModel.findOne({ username })) {
-      count++;
-      username = `${baseUsername}${count}`;
-    }
-
-    await ProfileModel.create({
-      userId: newUser._id,
-      username,
-      fullName: fullname,
-    });
-  } catch (error) {
-    // Do not leave an account with no profile: it would block this email
-    // from ever signing up again.
-    await UserModel.deleteOne({ _id: newUser._id });
-    throw error;
-  }
+  const newUser = await createBuyerAccount({ fullname, email, password });
 
   res.status(201).json({
     success: true,
@@ -261,11 +218,14 @@ export const register = catchAsync(async (req, res, next) => {
 //
 export const login = catchAsync(async (req, res, next) => {
   const { email, password } = req.body;
+  if (typeof email !== "string" || typeof password !== "string") {
+    return next(new AppError("Enter your email and password", 400));
+  }
 
   const user = await UserService.findByEmail(email);
 
   if (!user) {
-    return next(new AppError("User not found", 404));
+    return next(new AppError("No Paysso account uses this email. Check the spelling, or create an account.", 404));
   }
 
   if (user.status !== "active") {
@@ -278,9 +238,14 @@ export const login = catchAsync(async (req, res, next) => {
     return next(new AppError(message, 403));
   }
 
+  // Made with Google, so there is no password to compare.
+  if (!user.password) {
+    return next(new AppError("This account was made with Google. Press Continue with Google to log in.", 400));
+  }
+
   const isMatch = await comparePassword(password, user.password);
   if (!isMatch) {
-    return res.status(401).json({ message: "Invalid credentials" });
+    return res.status(401).json({ message: "Wrong password. Try again, or press Forgot password." });
   }
 
   const payload = {
@@ -291,12 +256,10 @@ export const login = catchAsync(async (req, res, next) => {
 
   const accessToken = generateAccessToken(payload);
   const refreshToken = generateRefreshToken(payload);
-
-  const MAX_TOKENS = 5;
   user.lastLoginAt = new Date();
   user.refreshTokens.push({ token: refreshToken });
-  if (user.refreshTokens.length > MAX_TOKENS) {
-    user.refreshTokens = user.refreshTokens.slice(-MAX_TOKENS);
+  if (user.refreshTokens.length > MAX_SESSIONS) {
+    user.refreshTokens = user.refreshTokens.slice(-MAX_SESSIONS);
   }
 
   await user.save();
@@ -304,9 +267,12 @@ export const login = catchAsync(async (req, res, next) => {
   // refresh token cannot bring that session back later.
   await revokeRefreshToken(req.cookies?.refreshToken);
 
+  // So the request log and the admin activity list can say who signed in.
+  req.user = { id: String(payload.id), role: payload.role };
+
   res
-    .cookie("accessToken", accessToken, cookieOptions())
-    .cookie("refreshToken", refreshToken, cookieOptions())
+    .cookie("accessToken", accessToken, accessCookieOptions())
+    .cookie("refreshToken", refreshToken, refreshCookieOptions())
     .status(200)
     .json({ role: user.role, message: "Logged in successfully" });
 });
@@ -340,22 +306,23 @@ export const googleExchange = catchAsync(async (req, res, next) => {
   if (!user) {
     return res.status(404).json({ message: "User not found" });
   }
+  if (await accountBlocked(user._id)) {
+    return res.status(403).json({ message: "This account is suspended. Please contact Paysso support." });
+  }
 
   const tokenPayload = { id: user._id, email, role };
   const accessToken = generateAccessToken(tokenPayload);
   const refreshToken = generateRefreshToken(tokenPayload);
-
-  const MAX_TOKENS = 5;
   user.refreshTokens.push({ token: refreshToken });
-  if (user.refreshTokens.length > MAX_TOKENS) {
-    user.refreshTokens = user.refreshTokens.slice(-MAX_TOKENS);
+  if (user.refreshTokens.length > MAX_SESSIONS) {
+    user.refreshTokens = user.refreshTokens.slice(-MAX_SESSIONS);
   }
   await user.save();
   await revokeRefreshToken(req.cookies?.refreshToken);
 
   res
-    .cookie("accessToken", accessToken, cookieOptions())
-    .cookie("refreshToken", refreshToken, cookieOptions())
+    .cookie("accessToken", accessToken, accessCookieOptions())
+    .cookie("refreshToken", refreshToken, refreshCookieOptions())
     .status(200)
     .json({ role: user.role, message: "Logged in successfully" });
 });
@@ -407,6 +374,9 @@ export const refresh = catchAsync(async (req, res, next) => {
   if (!tokenExists) {
     return res.status(403).json({ message: "Token mismatch" });
   }
+  if (await accountBlocked(user._id)) {
+    return res.status(403).json({ message: "This account is suspended. Please contact Paysso support." });
+  }
 
   const payload = {
     id: user._id,
@@ -417,7 +387,7 @@ export const refresh = catchAsync(async (req, res, next) => {
   const newAccessToken = generateAccessToken(payload);
 
   res
-    .cookie("accessToken", newAccessToken, cookieOptions())
+    .cookie("accessToken", newAccessToken, accessCookieOptions())
     .status(200)
     .json({ message: "Token refreshed" });
 });

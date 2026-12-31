@@ -135,4 +135,36 @@ describe("switching between organizer and user on one browser", () => {
     assert.equal(res.status, 200);
     assert.equal(await whoAmI(b), "user");
   });
+
+  test("signing in keeps the person signed in for 90 days", async () => {
+    const day = 24 * 60 * 60;
+    const res = await login(browser(), "user@example.com");
+    const cookies = Object.fromEntries(
+      res.headers.getSetCookie().map((line) => [line.split("=")[0], line]),
+    );
+    const maxAge = (name) => Number(cookies[name].match(/Max-Age=(\d+)/i)[1]);
+    const lifetime = (name) => {
+      const token = cookies[name].split(";")[0].split("=")[1];
+      const { iat, exp } = JSON.parse(Buffer.from(token.split(".")[1], "base64url"));
+      return exp - iat;
+    };
+    assert.equal(maxAge("refreshToken"), 90 * day);
+    assert.equal(lifetime("refreshToken"), 90 * day);
+    // The access token stays short, so a suspended account is shut out soon.
+    assert.equal(maxAge("accessToken"), 3 * day);
+    assert.equal(lifetime("accessToken"), 3 * day);
+  });
+
+  test("signing in on a sixth device does not sign out the first", async () => {
+    const devices = [];
+    for (let i = 0; i < 6; i += 1) {
+      const device = browser();
+      await login(device, "user@example.com");
+      devices.push(device);
+      // Tokens issued within the same second are identical; space them out.
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+    }
+    devices[0].jar.delete("accessToken");
+    assert.equal((await devices[0].call("POST", "/tokens")).status, 200);
+  });
 });

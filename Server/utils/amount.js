@@ -16,3 +16,22 @@ export function amountsMatch(receiptAmount, expectedAmount) {
   if (Number.isNaN(received) || Number.isNaN(expected)) return false;
   return Math.round(received * 100) === Math.round(expected * 100);
 }
+
+// Prices like 799 or 2,397 are easy to round up when sending money, so a buyer
+// who sends the next full 100 (800, 2,400) is accepted if it is at most this
+// many birr above the price.
+const MAX_ROUND_UP_BIRR = 5;
+
+// Exact match, or the price rounded up to the next 100 (never down, never more).
+export function amountPaidMatches(receiptAmount, expectedAmount, maxRoundUp = MAX_ROUND_UP_BIRR) {
+  if (amountsMatch(receiptAmount, expectedAmount)) return true;
+
+  const received = parseAmount(receiptAmount);
+  const expected = parseAmount(expectedAmount);
+  if (Number.isNaN(received) || Number.isNaN(expected)) return false;
+  if (!Number.isInteger(received) || !Number.isInteger(expected)) return false;
+  if (expected <= 0) return false;
+
+  const roundedUp = Math.ceil(expected / 100) * 100;
+  return received === roundedUp && received - expected <= maxRoundUp;
+}

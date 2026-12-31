@@ -1,3 +1,5 @@
+import { isReceiptUsed } from "./receiptUsage.service.js";
+import { organizerRate } from "./money.service.js";
 import mongoose from "mongoose";
 import { nanoid } from "nanoid";
 import QRCode from "qrcode";
@@ -5,7 +7,6 @@ import { Event } from "../models/events.model.js";
 import { TicketModel } from "../models/ticket.model.js";
 import { UserTicketModel } from "../models/userTicket.model.js";
 import Transaction from "../models/transaction.model.js";
-import { AddonOrder } from "../models/addonOrder.model.js";
 import { cleanReceiptUrl } from "../utils/receiptUrl.js";
 import { receiptUrlFromTelebirrQr } from "../utils/telebirrQr.js";
 import { parseAmount } from "../utils/amount.js";
@@ -17,10 +18,12 @@ import {
 } from "./receiver.service.js";
 import verifyCbeReceipt from "./verifyCbe.service.js";
 import { cbeLink } from "../utils/cbeReceipt.js";
+import { eventIsCancelled } from "../utils/eventAccess.js";
 import { eventHasEnded } from "../utils/eventEnded.js";
 import { paidIntoSwitchedOff } from "./paymentAccounts.service.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
 import verifyReceipt from "./verifyRecipt.service.js";
+import { getLimits } from "./platformLimits.service.js";
 
 // A receipt older than this is refused (set to one day on purpose: people
 // may pay the night before to skip the queue).
@@ -86,21 +89,21 @@ export function receiptTimestamp(receipt) {
 }
 
 /** "recent" | "old" | "unknown" (time not on the receipt). Future times count as recent. */
-export function receiptAge(receipt, now = Date.now()) {
+export function receiptAge(receipt, now = Date.now(), maxHours = DOOR_RECEIPT_MAX_AGE_MS / 3_600_000) {
   const at = receiptTimestamp(receipt);
   if (!at) return "unknown";
-  return now - at.getTime() > DOOR_RECEIPT_MAX_AGE_MS ? "old" : "recent";
+  return now - at.getTime() > maxHours * 3_600_000 ? "old" : "recent";
 }
 
 /** How many tickets a payment buys, or null if it is not a whole number of tickets. */
-export function ticketsForAmount(amount, price) {
+export function ticketsForAmount(amount, price, maxTickets = DOOR_MAX_TICKETS) {
   const paid = parseAmount(amount);
   if (!(paid > 0) || !(price > 0)) return null;
   const cents = Math.round(paid * 100);
   const each = Math.round(price * 100);
   if (cents % each !== 0) return null;
   const quantity = cents / each;
-  return quantity >= 1 && quantity <= DOOR_MAX_TICKETS ? quantity : null;
+  return quantity >= 1 && quantity <= maxTickets ? quantity : null;
 }
 
 async function organizerProfileFor(event) {
@@ -173,7 +176,8 @@ export async function doorSaleOptions(staffUserId, { allEvents = false } = {}) {
  * `verify` is injectable so tests do not call the real receipt service.
  */
 export async function sellAtDoor(
-  { staffUserId, ticketId, receiptInput, allEvents = false },
+  // `onlyEventId`: gate staff, who may sell for this one event and nothing else.
+  { staffUserId, ticketId, receiptInput, allEvents = false, onlyEventId = null },
   { verify = verifyReceipt, verifyCbe = verifyCbeReceipt, now = Date.now() } = {},
 ) {
   // The QR on a receipt carries only the receipt number; a pasted link works too.
@@ -198,13 +202,19 @@ export async function sellAtDoor(
   if (!tier || tier.isActive === false || !(tier.price > 0)) {
     throw new DoorSaleError(404, "TICKET_NOT_FOUND", "That ticket type is not on sale.");
   }
+  if (onlyEventId && String(tier.eventId) !== String(onlyEventId)) {
+    throw new DoorSaleError(403, "NOT_YOUR_EVENT", "That ticket type is for a different event.");
+  }
   const event = await Event.findById(tier.eventId).lean();
   // The super admin may sell for any organizer's event. The payment must
   // still have gone to that organizer's own Telebirr number.
   const allowed =
-    event && !event.deletedAt && (allEvents || (await adminOwnsEvent(staffUserId, event)));
+    event && !event.deletedAt && (allEvents || onlyEventId || (await adminOwnsEvent(staffUserId, event)));
   if (!allowed) {
     throw new DoorSaleError(403, "NOT_YOUR_EVENT", "This event belongs to another organizer.");
+  }
+  if (eventIsCancelled(event)) {
+    throw new DoorSaleError(400, "EVENT_CANCELLED", "This event was cancelled.");
   }
   if (eventHasEnded(event, now)) {
     throw new DoorSaleError(400, "EVENT_ENDED", "This event has already ended.");
@@ -250,12 +260,13 @@ export async function sellAtDoor(
   }
   const referenceId = bank === "CBE" ? `CBE-${receipt.receiptNo}` : receipt.receiptNo;
 
-  const age = receiptAge(receipt, now);
+  const limits = await getLimits();
+  const age = receiptAge(receipt, now, limits.doorReceiptHours);
   if (age === "old") {
     throw new DoorSaleError(400, "RECEIPT_TOO_OLD", "This payment is more than a day old.");
   }
 
-  const quantity = ticketsForAmount(receipt.settledAmount, tier.price);
+  const quantity = ticketsForAmount(receipt.settledAmount, tier.price, limits.doorMaxTickets);
   if (!quantity) {
     throw new DoorSaleError(
       400,
@@ -264,10 +275,7 @@ export async function sellAtDoor(
     );
   }
 
-  if (
-    (await UserTicketModel.exists({ referenceId })) ||
-    (await AddonOrder.exists({ referenceId }))
-  ) {
+  if (await isReceiptUsed(referenceId)) {
     throw new DoorSaleError(400, "RECEIPT_ALREADY_USED", "This receipt has already been used.");
   }
 
@@ -280,6 +288,11 @@ export async function sellAtDoor(
     throw new DoorSaleError(400, "SOLD_OUT", `Not enough ${tier.name} tickets left for ${quantity}.`);
   }
 
+  const payer =
+    String(receipt.payerName ?? receipt.debitPartyName ?? receipt.senderName ?? "")
+      .trim()
+      .slice(0, 80) || null;
+
   try {
     const orderNo = `ORD-${nanoid(10)}`;
     const userTicketId = new mongoose.Types.ObjectId();
@@ -287,10 +300,12 @@ export async function sellAtDoor(
       JSON.stringify({ userTicketId, token: orderNo }),
       { width: 600, margin: 2, color: { dark: "#000000", light: "#ffffff" } },
     );
+    // Gate staff are not users of the website, so the order goes under the organizer.
+    const heldBy = onlyEventId ? profile.userId : staffUserId;
     const paidTo = resolveReceiver(receipt.creditedPartyName, profile.paymentMethods, bank);
     const sale = await UserTicketModel.create({
       _id: userTicketId,
-      userId: staffUserId,
+      userId: heldBy,
       ticketId,
       ticketType: tier.name,
       quantity,
@@ -303,11 +318,13 @@ export async function sellAtDoor(
       referenceId,
       ...(paidTo ? { paidTo } : {}),
       channel: "door",
+      commissionRate: await organizerRate(event.adminId),
+      ...(payer && { payerName: payer }),
       soldBy: staffUserId,
       checked: { checkedIn: true, checkedInAt: new Date(now), checkedInBy: staffUserId },
     });
     await Transaction.create({
-      user: staffUserId,
+      user: heldBy,
       event: tier.eventId,
       ticket: sale._id,
       isVerified: true,
@@ -319,7 +336,7 @@ export async function sellAtDoor(
       ticketName: tier.name,
       eventName: event.name,
       receiptNo: receipt.receiptNo,
-      payer: receipt.payerName ?? receipt.debitPartyName ?? null,
+      payer,
       paidAt: receiptTimestamp(receipt),
       timeKnown: age !== "unknown",
       // Still accepted (the number may be on a poster), but staff are told.
