@@ -34,8 +34,14 @@ import { imageUploader } from "../liberary/index.js";
 import { Invitation } from "../models/invitation.model.js";
 import {
   createGuestInvitations,
+  getInvitationDesign as getInvitationDesignService,
+  saveInvitationDesign as saveInvitationDesignService,
   InvitationError,
 } from "../service/invitation.service.js";
+import {
+  InvitationDesignError,
+  validateInvitationDesignUpload,
+} from "../utils/invitationDesign.js";
 import "dotenv/config";
 
 const URL =
@@ -278,6 +284,95 @@ export const createInvitation = catchAsync(async (req, res) => {
     invitations: results,
   });
 });
+
+export const getInvitationDesign = catchAsync(async (req, res) => {
+  const { eventId } = req.params;
+
+  try {
+    const result = await getInvitationDesignService(eventId, req.user.id);
+    return res.status(200).json({
+      success: true,
+      eventName: result.eventName,
+      design: result.design,
+    });
+  } catch (error) {
+    if (error instanceof InvitationError) {
+      return res
+        .status(error.status)
+        .json({ success: false, code: error.code, message: error.message });
+    }
+    throw error;
+  }
+});
+
+export const saveInvitationDesign = catchAsync(async (req, res) => {
+  const { eventId } = req.params;
+  const file = req.file;
+
+  try {
+    const raw =
+      typeof req.body?.design === "string"
+        ? safeParse(req.body.design)
+        : (req.body?.design ?? req.body);
+
+    // Check ownership before anything is uploaded.
+    await getInvitationDesignService(eventId, req.user.id);
+
+    if (file && !String(file.mimetype || "").startsWith("image/")) {
+      throw new InvitationError(
+        400,
+        "INVALID_IMAGE",
+        "Please choose an image file",
+      );
+    }
+
+    validateInvitationDesignUpload(raw, Boolean(file));
+
+    let uploadedImageUrl;
+    if (file) {
+      [uploadedImageUrl] = await imageUploader.uploadMultipleImage(
+        [file.path],
+        "invitations",
+      );
+    }
+
+    const result = await saveInvitationDesignService(
+      eventId,
+      req.user.id,
+      raw,
+      { uploadedImageUrl },
+    );
+
+    await clearEventsCache();
+    await clearSingleEventCache(eventId);
+
+    return res.status(200).json({
+      success: true,
+      eventName: result.eventName,
+      design: result.design,
+    });
+  } catch (error) {
+    if (error instanceof InvitationError) {
+      return res
+        .status(error.status)
+        .json({ success: false, code: error.code, message: error.message });
+    }
+    if (error instanceof InvitationDesignError) {
+      return res
+        .status(error.status)
+        .json({ success: false, code: error.code, message: error.message });
+    }
+    throw error;
+  } finally {
+    if (file?.path) {
+      fs.unlink(file.path, (unlinkErr) => {
+        if (unlinkErr)
+          console.error("Failed to delete temp file:", file.path, unlinkErr);
+      });
+    }
+  }
+});
+
 export const createTickets = catchAsync(async (req, res, next) => {
   const { eventId } = req.params;
   const { tickets } = req.body;
@@ -706,10 +801,10 @@ export const updateEvent = catchAsync(async (req, res, next) => {
 
     familyFriendly,
     showAvailability: parseShowAvailability(showAvailability),
-    invitation:
+    "invitation.enabled":
       invitation === undefined
         ? undefined
-        : { enabled: invitation === true || invitation === "true" },
+        : invitation === true || invitation === "true",
   };
 
   // Older clients don't send these fields: leave their music untouched. An

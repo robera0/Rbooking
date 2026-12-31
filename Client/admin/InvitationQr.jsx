@@ -13,6 +13,9 @@ import {
   UserPlus,
   ChevronLeft,
   ChevronRight,
+  Save,
+  Check,
+  AlertCircle,
 } from "lucide-react";
 import api from "../src/Context/api/api.config";
 import toast from "react-hot-toast";
@@ -80,9 +83,20 @@ const cqw = (px) => `${(px / POSTER_W) * 100}cqw`;
 const gradientCss = (colors) =>
   `linear-gradient(135deg, ${colors[0]}, ${colors[1]})`;
 
+const bgFromDesign = (background) => {
+  if (background?.type === "image" && background.url) {
+    return { type: "image", src: background.url };
+  }
+  const id = PRESET_BGS.some((p) => p.id === background?.id)
+    ? background.id
+    : PRESET_BGS[0].id;
+  return { type: "preset", id };
+};
+
 const loadImage = (src) =>
   new Promise((resolve, reject) => {
     const img = new Image();
+    img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = src;
@@ -256,7 +270,16 @@ const ColorField = ({ label, value, onChange }) => (
 
 const InvitationQR = () => {
   const { eventId } = useParams();
+  return <InvitationEditor key={eventId} eventId={eventId} />;
+};
+
+const InvitationEditor = ({ eventId }) => {
   const navigate = useNavigate();
+  const revision = useRef(0);
+  const markEdited = () => {
+    revision.current++;
+    setSaveState("idle");
+  };
 
   const layoutStorageKey = `invitation-layout:${eventId}`;
 
@@ -265,13 +288,15 @@ const InvitationQR = () => {
     type: "preset",
     id: PRESET_BGS[0].id,
   });
+  const [saveState, setSaveState] = useState("idle");
   const [guest, setGuest] = useState(newGuest);
   const [errors, setErrors] = useState({});
   const [generated, setGenerated] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
 
-  // Admin-customisable poster layout (saved per event in this browser).
+  // Admin-customisable poster layout. The database copy is loaded below;
+  // this browser copy stays as the fallback/default for unsaved layouts.
   const [layout, setLayout] = useState(() => {
     try {
       const raw = localStorage.getItem(layoutStorageKey);
@@ -295,13 +320,91 @@ const InvitationQR = () => {
     }
   }, [layout, layoutStorageKey]);
 
-  const updateLayer = (key, patch) =>
+  // Load the design saved for this event. Without one, keep the current
+  // browser/default layout as before.
+  useEffect(() => {
+    let cancelled = false;
+
+    api
+      .get(`/api/auth/admin/events/${eventId}/invitation/design`)
+      .then((res) => {
+        if (cancelled || revision.current) return;
+        const design = res.data?.design;
+        if (!design) return;
+        setLayout(mergeLayout(design.layout));
+        if (design.background) setBg(bgFromDesign(design.background));
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Could not load the saved design. Showing the local layout.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId, layoutStorageKey]);
+
+  const updateLayer = (key, patch) => {
+    markEdited();
     setLayout((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
+  };
 
   const resetLayout = () => {
+    markEdited();
     setLayout(mergeLayout(null));
     toast.success("Layout reset");
   };
+
+  const saveDesignMutation = useMutation({
+    mutationFn: async ({ layout, bg }) => {
+      const design = {
+        layout,
+        background:
+          bg.type === "image"
+            ? {
+                type: "image",
+                ...(bg.file ? {} : { url: bg.src }),
+              }
+            : { type: "preset", id: bg.id },
+      };
+
+      const body = new FormData();
+      body.append("design", JSON.stringify(design));
+      if (bg.type === "image" && bg.file) {
+        body.append("backgroundImage", bg.file);
+      }
+
+      const res = await api.put(
+        `/api/auth/admin/events/${eventId}/invitation/design`,
+        body,
+      );
+      return res.data;
+    },
+
+    onMutate: () => {
+      setSaveState("saving");
+    },
+
+    onSuccess: (data, snapshot) => {
+      if (snapshot.revision !== revision.current) return;
+      const saved = data?.design;
+      if (saved) {
+        setLayout(mergeLayout(saved.layout));
+        setBg(bgFromDesign(saved.background));
+      }
+      setSaveState("saved");
+      toast.success("Design saved");
+    },
+
+    onError: (err, snapshot) => {
+      if (snapshot.revision !== revision.current) return;
+      setSaveState("error");
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Could not save the design",
+      );
+    },
+  });
 
   const createMutation = useMutation({
     mutationFn: async (body) => {
@@ -409,15 +512,16 @@ const InvitationQR = () => {
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please choose an image file");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      toast.error("Choose a JPG, PNG or WebP up to 5 MB");
       return;
     }
 
     const reader = new FileReader();
 
     reader.onload = () => {
-      setBg({ type: "image", src: reader.result });
+      markEdited();
+      setBg({ type: "image", src: reader.result, file });
     };
 
     reader.onerror = () => {
@@ -878,14 +982,46 @@ const InvitationQR = () => {
                     Customize
                   </p>
 
-                  <button
-                    type="button"
-                    onClick={resetLayout}
-                    className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-white transition-colors"
-                  >
-                    <RotateCcw size={12} />
-                    Reset layout
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => saveDesignMutation.mutate({ layout, bg, revision: revision.current })}
+                      disabled={saveDesignMutation.isPending}
+                      className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-[10px] font-black uppercase tracking-widest transition-colors disabled:opacity-60 ${
+                        saveState === "error"
+                          ? "border border-red-500/30 bg-red-500/15 text-red-400"
+                          : saveState === "saved"
+                            ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
+                            : "bg-[#FF7A00] text-black hover:bg-[#ff8f1f]"
+                      }`}
+                    >
+                      {saveState === "saving" ? (
+                        <Loader2 size={12} className="animate-spin" />
+                      ) : saveState === "saved" ? (
+                        <Check size={12} />
+                      ) : saveState === "error" ? (
+                        <AlertCircle size={12} />
+                      ) : (
+                        <Save size={12} />
+                      )}
+                      {saveState === "saving"
+                        ? "Saving..."
+                        : saveState === "saved"
+                          ? "Saved"
+                          : saveState === "error"
+                            ? "Save failed"
+                            : "Save design"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={resetLayout}
+                      className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-white transition-colors"
+                    >
+                      <RotateCcw size={12} />
+                      Reset layout
+                    </button>
+                  </div>
                 </div>
 
                 {/* Element picker */}
@@ -929,6 +1065,7 @@ const InvitationQR = () => {
                       <span className={smallLabel}>Text</span>
                       <input
                         className={inputClass}
+                        maxLength={120}
                         value={sel.text}
                         onChange={(e) =>
                           updateLayer(selected, { text: e.target.value })
@@ -1115,9 +1252,10 @@ const InvitationQR = () => {
                         <button
                           key={preset.id}
                           type="button"
-                          onClick={() =>
-                            setBg({ type: "preset", id: preset.id })
-                          }
+                          onClick={() => {
+                            markEdited();
+                            setBg({ type: "preset", id: preset.id });
+                          }}
                           aria-label={`${preset.id} background`}
                           aria-pressed={isSelected}
                           className={`w-10 h-10 rounded-full border-2 transition-all ${
@@ -1148,12 +1286,13 @@ const InvitationQR = () => {
                     {bg.type === "image" && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          markEdited();
                           setBg({
                             type: "preset",
                             id: PRESET_BGS[0].id,
-                          })
-                        }
+                          });
+                        }}
                         className="flex items-center gap-2 px-3 h-10 rounded-full text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-white transition-colors"
                       >
                         <RotateCcw size={13} />
@@ -1164,7 +1303,7 @@ const InvitationQR = () => {
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       className="hidden"
                       onChange={handleBgUpload}
                     />
@@ -1177,9 +1316,10 @@ const InvitationQR = () => {
                       min={0}
                       max={0.8}
                       step={0.05}
-                      onChange={(overlay) =>
-                        setLayout((prev) => ({ ...prev, overlay }))
-                      }
+                      onChange={(overlay) => {
+                        markEdited();
+                        setLayout((prev) => ({ ...prev, overlay }));
+                      }}
                     />
                   </div>
                 </div>
@@ -1193,9 +1333,9 @@ const InvitationQR = () => {
                 <p className="text-[12px] text-[#6b7280] leading-relaxed">
                   Swipe left or right on the poster, or use the slide controls
                   to switch invitations. Drag elements to reposition them, and
-                  use Customize to change colours, sizes and fonts. Your layout
-                  is saved for this event in this browser and applies to every
-                  download.
+                  use Customize to change colours, sizes and fonts. Click Save
+                  design to store this layout and background for this event; it
+                  is loaded again whenever you reopen these invitations.
                 </p>
               </div>
             </div>
