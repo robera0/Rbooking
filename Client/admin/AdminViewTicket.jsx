@@ -15,6 +15,8 @@ import {
   ImageOff,
 } from "lucide-react";
 import moment from "moment";
+import { clockLabel } from "@/lib/timeFormat";
+import { useTimeFormat } from "@/lib/useTimeFormat";
 import {
   AdminViewTicketSkeleton,
   getTicketTheme,
@@ -269,6 +271,7 @@ function EventImagePanel({ pictures, eventName, eventType, apiUrl }) {
 }
 
 const AdminViewTicket = () => {
+  useTimeFormat();
   const { orderId } = useParams();
   const navigate = useNavigate();
   const { API_URL } = useService();
@@ -425,7 +428,7 @@ const AdminViewTicket = () => {
                         )}
                         {event?.dates?.start?.localTime && (
                           <span className="flex items-center gap-1">
-                            <Clock size={11} /> {event.dates.start.localTime}
+                            <Clock size={11} /> {clockLabel(event.dates.start.localTime)}
                           </span>
                         )}
                         <span className="flex items-center gap-1">
@@ -571,7 +574,7 @@ const AdminViewTicket = () => {
                             )}
                             {event?.dates?.start?.localTime && (
                               <span className="flex items-center gap-1">
-                                <Clock size={11} /> {event.dates.start.localTime}
+                                <Clock size={11} /> {clockLabel(event.dates.start.localTime)}
                               </span>
                             )}
                             <span className="flex items-center gap-1">

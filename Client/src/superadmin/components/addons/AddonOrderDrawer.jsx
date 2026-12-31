@@ -7,9 +7,9 @@ import StatusChip from "../common/StatusChip";
 import {
   ADDON_NEXT_STATUS,
   ADDON_STATUS_LABELS,
-  ADDON_TYPE_LABELS,
 } from "../../constants";
 import { formatBirr } from "../../utils/format";
+import { itemLabel } from "../../../lib/addonPackages";
 import { setAddonOrderStatus } from "../../services/addons.service";
 
 const MOVE_LABEL = {
@@ -92,9 +92,9 @@ export default function AddonOrderDrawer({ order, onClose, onChanged }) {
           <h3 className="mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Items</h3>
           <ul className="mt-2 space-y-2">
             {order.items.map((item) => (
-              <li key={item.type} className="flex justify-between rounded-xl bg-white/[0.03] px-3 py-2.5 text-sm">
+              <li key={item.packageId || item.type} className="flex justify-between rounded-xl bg-white/[0.03] px-3 py-2.5 text-sm">
                 <span className="text-white">
-                  {ADDON_TYPE_LABELS[item.type]} x {item.quantity}
+                  {itemLabel(item)}
                 </span>
                 <span className="text-gray-400">{formatBirr(item.subtotal)}</span>
               </li>

@@ -1,6 +1,9 @@
 import { UserTicketModel } from "../models/userTicket.model.js";
 import { TicketModel } from "../models/ticket.model.js";
+import { logEvent } from "./logger.js";
+import { getLimits } from "../service/platformLimits.service.js";
 
+// Expired orders stay this long so a buyer who paid late can still be approved by hand.
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Match stage that hides expired orders from the organizer, including
@@ -36,11 +39,18 @@ export async function expirePendingTickets(now = new Date()) {
         { $inc: { availableQuantity: order.quantity } },
       );
       expired += 1;
+      // The usual reason a buyer later cannot verify a payment.
+      logEvent("info", "order.expired", {
+        orderNo: order.orderNo,
+        userId: order.userId,
+        amount: order.totalAmount,
+        quantity: order.quantity,
+      });
     }
 
     await UserTicketModel.deleteMany({
       status: "expired",
-      expiresAt: { $lte: new Date(now.getTime() - DAY_MS) },
+      expiresAt: { $lte: new Date(now.getTime() - (await getLimits()).keepExpiredDays * DAY_MS) },
     });
 
     return expired;

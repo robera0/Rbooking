@@ -2,6 +2,9 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, Navigate } from "react-router-dom";
 import api from "@/Context/api/api.config";
+import { tx } from "@/i18n";
+import { safeNext } from "@/lib/safeNext";
+import { keepReturn, takeReturn } from "@/lib/returnTo";
 
 const GoogleAuthCallback = () => {
   const [searchParams] = useSearchParams();
@@ -28,10 +31,11 @@ const GoogleAuthCallback = () => {
         // reload re-runs everything fresh against the cookie that's
         // already set by this point, same as what manually refreshing
         // was already fixing.
-        const redirectTo = sessionStorage.getItem("postLoginRedirect");
-        sessionStorage.removeItem("postLoginRedirect");
-        window.location.href =
-          isNewUser === "true" ? "/complete-profile" : redirectTo || "/";
+        // `next` comes with links the Telegram mini app makes.
+        const next = safeNext(searchParams.get("next"));
+        if (next) keepReturn(next);
+        // The profile page still needs to know where the person was going.
+        window.location.href = isNewUser === "true" ? "/complete-profile" : takeReturn() || "/";
       })
       .catch(() => setStatus("error"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -46,7 +50,7 @@ const GoogleAuthCallback = () => {
       <div className="flex flex-col items-center gap-4">
         <div className="w-12 h-12 border-4 border-[#FF7A00] border-t-transparent rounded-full animate-spin" />
         <span className="text-white font-black uppercase tracking-widest text-xs">
-          Signing you in...
+          {tx("Signing you in...")}
         </span>
       </div>
     </div>

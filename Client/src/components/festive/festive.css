@@ -1,0 +1,88 @@
+/* Christmas decorations, for the website and the Telegram app. */
+.festive-snow {
+  position: fixed;
+  inset: 0;
+  z-index: var(--festive-layer, 20);
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.festive-lights {
+  height: 40px;
+  pointer-events: none;
+}
+.festive-lights svg {
+  display: block;
+  overflow: visible;
+}
+.festive-wire {
+  fill: none;
+  stroke: #3b4842;
+  stroke-width: 1.6;
+}
+.festive-bulb {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: festive-sway 4.5s ease-in-out infinite alternate;
+}
+.festive-lit {
+  opacity: 0.14;
+  animation:
+    festive-on 0.35s ease-out forwards,
+    festive-twinkle 3.6s ease-in-out infinite alternate;
+}
+.festive-logo {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.festive-hat {
+  position: absolute;
+  top: -42%;
+  left: -20%;
+  width: 92%;
+  pointer-events: none;
+  transform: rotate(-16deg);
+  transform-origin: 60% 90%;
+}
+.festive-drop {
+  animation: festive-drop 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) 0.5s backwards;
+}
+@keyframes festive-sway {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+@keyframes festive-on {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes festive-twinkle {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.45;
+  }
+}
+@keyframes festive-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-60px) rotate(24deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .festive-bulb,
+  .festive-lit,
+  .festive-drop {
+    animation: none;
+  }
+  .festive-lit {
+    opacity: 1;
+  }
+}

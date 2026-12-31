@@ -48,3 +48,32 @@ test("a missing or unreadable receipt amount never matches", () => {
   assert.equal(amountsMatch("n/a", 1400), false);
   assert.equal(amountsMatch("1,400 Birr", undefined), false);
 });
+
+test("a buyer may send the price rounded up to the next 100", async () => {
+  const { amountPaidMatches } = await import("../utils/amount.js");
+  assert.equal(amountPaidMatches("800 Birr", 799), true);
+  assert.equal(amountPaidMatches("700 Birr", 699), true);
+  assert.equal(amountPaidMatches("600 Birr", 599), true);
+  assert.equal(amountPaidMatches("1,000 Birr", 999), true);
+  assert.equal(amountPaidMatches("2,400 Birr", 2397), true);
+  assert.equal(amountPaidMatches("799 Birr", 799), true);
+});
+
+test("other amounts near the price are still rejected", async () => {
+  const { amountPaidMatches } = await import("../utils/amount.js");
+  assert.equal(amountPaidMatches("801 Birr", 799), false);
+  assert.equal(amountPaidMatches("798 Birr", 799), false);
+  assert.equal(amountPaidMatches("850 Birr", 799), false);
+  assert.equal(amountPaidMatches("795 Birr", 799), false);
+  assert.equal(amountPaidMatches("800 Birr", 790), false);
+  assert.equal(amountPaidMatches("700 Birr", 799), false);
+  assert.equal(amountPaidMatches("2,500 Birr", 2397), false);
+  assert.equal(amountPaidMatches("abc", 799), false);
+});
+
+test("a price already ending in 00 never gets extra leeway", async () => {
+  const { amountPaidMatches } = await import("../utils/amount.js");
+  assert.equal(amountPaidMatches("800 Birr", 800), true);
+  assert.equal(amountPaidMatches("801 Birr", 800), false);
+  assert.equal(amountPaidMatches("900 Birr", 800), false);
+});

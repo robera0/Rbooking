@@ -1,44 +1,16 @@
-import express from "express";
+import { cleanHold, cleanHours, cleanMethods } from "../utils/clubInput.js";
+import { emailProblem, passwordProblem } from "../utils/credentials.js";
+import {
+  accessCookieOptions,
+  refreshCookieOptions,
+} from "../utils/sessionCookies.js";
 import fs from "fs";
-import path from "path";
-import multer from "multer";
 import mongoose from "mongoose";
 import { hashPasswords } from "../service/password.js";
 import { generateAccessToken, generateRefreshToken } from "../service/token.js";
 import { UserModel } from "../models/user.model.js";
 import { ClubModel } from "../models/club.model.js";
 import { imageUploader } from "../liberary/index.js";
-
-const router = express.Router();
-
-const isProduction = process.env.NODE_ENV === "production";
-const COOKIE_MAX_AGE = 3 * 24 * 60 * 60 * 1000;
-const cookieOptions = () => ({
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: isProduction ? "none" : "lax",
-  path: "/",
-  maxAge: COOKIE_MAX_AGE,
-});
-
-const uploadDir = path.join(process.cwd(), "uploads");
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, "uploads/"),
-  filename: (_req, file, cb) => {
-    cb(null, Date.now() + "-" + file.originalname.replace(/\s+/g, "-"));
-  },
-});
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) return cb(null, true);
-    cb(new Error("Only image files are allowed"));
-  },
-});
 
 const parseJsonField = (value, fallback = []) => {
   if (!value) return fallback;
@@ -92,9 +64,21 @@ export const signupClub = async (req, res) => {
       return res.status(400).json({ message: "Required club registration fields are missing" });
     }
 
+    const problem = emailProblem(email) || passwordProblem(password);
+    if (problem) return res.status(400).json({ message: problem });
+
     const existingUser = await UserModel.findOne({ email });
     if (existingUser) {
       return res.status(400).json({ message: "Email already exists" });
+    }
+
+    let accounts, hours, hold;
+    try {
+      accounts = cleanMethods(parsedPaymentMethods);
+      hours = cleanHours(parsedOpeningHours);
+      hold = cleanHold(holdMinutes || 15);
+    } catch (invalid) {
+      return res.status(400).json({ message: invalid.message });
     }
 
     const parsedAcceptsReservations = acceptsReservations === true || acceptsReservations === "true";
@@ -139,10 +123,10 @@ export const signupClub = async (req, res) => {
           city,
           streetAddress,
         },
-        openingHours: parsedOpeningHours,
-        paymentMethods: parsedPaymentMethods,
+        openingHours: hours,
+        paymentMethods: accounts,
         acceptsReservations: parsedAcceptsReservations,
-        holdMinutes: Number(holdMinutes) || 15,
+        holdMinutes: hold,
         isActive: true,
       });
     } catch (clubError) {
@@ -157,8 +141,8 @@ export const signupClub = async (req, res) => {
     await newUser.save();
 
     res
-      .cookie("accessToken", accessToken, cookieOptions())
-      .cookie("refreshToken", refreshToken, cookieOptions())
+      .cookie("accessToken", accessToken, accessCookieOptions())
+      .cookie("refreshToken", refreshToken, refreshCookieOptions())
       .status(201)
       .json({
         success: true,
@@ -173,19 +157,7 @@ export const signupClub = async (req, res) => {
   } catch (error) {
     console.error("Club signup failed:", error);
     return res.status(500).json({
-      message: error.message || "The club could not be registered",
+      message: "The club could not be registered",
     });
   }
 };
-
-const handleUpload = (req, res, next) =>
-  upload.single("coverPage")(req, res, (err) => {
-    if (!err) return next();
-    const message = err.code === "LIMIT_FILE_SIZE" ? "Cover photo must be under 5 MB" : err.message;
-    return res.status(400).json({ message });
-  });
-
-router.post("/signup/club", handleUpload, signupClub);
-router.post("/signup/club-owner", handleUpload, signupClub);
-
-export default router;

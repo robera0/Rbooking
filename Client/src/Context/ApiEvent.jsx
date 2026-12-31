@@ -1,61 +1,19 @@
+import { takeEarlyEvent } from "../lib/earlyEvent.js";
 import { eventRequestPath, withDefaultTicket } from "../lib/eventRequest.js";
 import { createContext, useContext } from "react";
 import { useService } from "./ServiceContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "./api/api.config";
+import { isLost, retryDelay, retryLost, whoIsSignedIn } from "../lib/lostRequest.js";
 
 const ApiContext = createContext();
 
+// Coming back from Telebirr must not ask for all of these again at once, on a
+// connection the phone is still waking up. A change asks again by itself.
+const FRESH_MS = 5 * 60 * 1000;
+
 export const ApiProvider = ({ children }) => {
-  const { type, artist, date, venues, search, API_URL, commentId } =
-    useService();
-
-  // GET EVENTS
-  const fetchEvents = async ({ queryKey }) => {
-    const [_key, type, artist, date, venues, search] = queryKey;
-    const params = new URLSearchParams();
-    if (type?.trim()) params.append("type", type.trim());
-    if (artist?.trim()) params.append("artist", artist.trim());
-    if (venues?.trim()) params.append("venues", venues.trim());
-    if (date) params.append("date", date);
-    if (search?.trim()) params.append("search", search.trim());
-    const res = await api.get(`/api/events?${params.toString()}`);
-    return res.data;
-  };
-  const formatDateForAPI = (dateObj) => {
-    if (!dateObj) return "";
-    if (!(dateObj instanceof Date)) return "";
-    const year = dateObj.getFullYear();
-    const month = String(dateObj.getMonth() + 1).padStart(2, "0");
-    const day = String(dateObj.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
-
-  const safeDate = formatDateForAPI(date);
-  const {
-    data: events,
-    isLoading: eventLoading,
-    error: eventerror,
-    isFetching: isFetching,
-  } = useQuery({
-    queryFn: fetchEvents,
-    queryKey: ["event", type, artist, safeDate, venues, search],
-  });
-
-  // GET FEATURED EVENTS (filtered by date)
-  const fetchFeaturedEvents = async () => {
-    const res = await api.get(`/api/featuredEvents`);
-    return res.data;
-  };
-
-  const {
-    data: featuredEvents,
-    isLoading: featuredEventLoading,
-    error: featuredEventError,
-  } = useQuery({
-    queryFn: fetchFeaturedEvents,
-    queryKey: ["featuredEvents"],
-  });
+  const { commentId } = useService();
 
   // GET LOGGED USERS
   const fetchLoggedInUser = async () => {
@@ -63,15 +21,26 @@ export const ApiProvider = ({ children }) => {
     return res.data;
   };
 
-  const { data: user, isError: usererror, isLoading: isUserLoading, isFetching: isUserFetching } = useQuery({
+  const {
+    data: user, isError: userFailed, error: userFailure, refetch: askUser,
+    isLoading: isUserLoading, isFetching: isUserFetching,
+  } = useQuery({
     queryFn: fetchLoggedInUser,
     queryKey: ["user"],
-    retry: false,
+    retry: retryLost,
+    retryDelay,
+    networkMode: "always",
     refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    refetchOnReconnect: (query) => isLost(query.state.error),
     refetchOnMount: true,
     select: (data) => data?.user || null,
   });
+
+  // A dropped connection says nothing about who is signed in.
+  const lost = isLost(userFailure);
+  const usererror = userFailed && !(user && lost);
+  const userLost = !user && userFailed && lost && !isUserFetching;
+  const findUser = () => whoIsSignedIn({ user, error: userFailure, ask: () => askUser({ cancelRefetch: false }) });
 
   // GET TICKETS
 
@@ -92,6 +61,7 @@ export const ApiProvider = ({ children }) => {
   } = useQuery({
     queryKey: ["tickets"],
     queryFn: fetchTickets,
+    staleTime: FRESH_MS,
     enabled: !!user,
   });
 
@@ -114,6 +84,7 @@ export const ApiProvider = ({ children }) => {
   } = useQuery({
     queryKey: ["notification"],
     queryFn: fetchNotifications,
+    staleTime: FRESH_MS,
     enabled: !!user,
   });
 
@@ -244,7 +215,10 @@ export const ApiProvider = ({ children }) => {
 
   const fetchEventById = async (eventid, ticketId) => {
     try {
-      const res = await api.get(eventRequestPath(eventid, ticketId));
+      const path = eventRequestPath(eventid, ticketId);
+      const early = await takeEarlyEvent(path);
+      if (early?.event) return withDefaultTicket(early);
+      const res = await api.get(path);
       return withDefaultTicket(res.data);
     } catch (error) {
       console.error("Failed to fetch event ticket:", error);
@@ -268,6 +242,7 @@ export const ApiProvider = ({ children }) => {
   } = useQuery({
     queryKey: ["wishlist"],
     queryFn: fetchWishlist,
+    staleTime: FRESH_MS,
     enabled: !!user,
     retry: 1,
   });
@@ -289,6 +264,7 @@ export const ApiProvider = ({ children }) => {
   } = useQuery({
     queryKey: ["userProfile"],
     queryFn: fetchUser,
+    staleTime: FRESH_MS,
     retry: 1,
     enabled: !!user,
   });
@@ -321,15 +297,10 @@ export const ApiProvider = ({ children }) => {
       value={{
         user,
         usererror,
+        userLost,
+        findUser,
         isUserLoading,
         isUserFetching,
-        events,
-        eventLoading,
-        eventerror,
-        isFetching,
-        featuredEvents,
-        featuredEventLoading,
-        featuredEventError,
         tickets,
         ticketLoading,
         ticketsError,

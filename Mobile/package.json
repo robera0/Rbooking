@@ -1,0 +1,32 @@
+{
+  "name": "paysso-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Paysso app for iPhone and Android. Screens are in ../Client/app.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "web": "cd ../Client && vite build --config vite.app.config.js",
+    "sync": "npm run web && cap sync"
+  },
+  "dependencies": {
+    "@aparajita/capacitor-secure-storage": "^8.0.1",
+    "@capacitor-community/keep-awake": "^8.0.1",
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/barcode-scanner": "^3.2.0",
+    "@capacitor/browser": "^8.0.6",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/keyboard": "^8.0.7",
+    "@capacitor/network": "^8.0.2",
+    "@capacitor/share": "^8.0.4",
+    "@capacitor/splash-screen": "^8.0.3",
+    "@capacitor/status-bar": "^8.0.5"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2"
+  }
+}

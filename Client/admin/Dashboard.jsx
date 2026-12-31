@@ -1,3 +1,4 @@
+import { Navigate } from "react-router-dom";
 import {
   Users,
   TrendingUp,
@@ -17,12 +18,11 @@ import { useService } from "../src/Context/ServiceContext";
 import { Loader2 } from "lucide-react";
 import { useDashboard } from "@/Context/DashboardContext";
 import { eventService } from "../src/Context/ApiEvent";
-import ClubDashboard from "./ClubDashboard";
 const Dashboard = () => {
   const { stats, isLoading, revenueHistory } = useDashboard();
   const { user } = eventService();
   if (user?.role === "club_owner") {
-    return <ClubDashboard />;
+    return <Navigate to="/admin/club/reservations" replace />;
   }
   if (isLoading) {
     return (
@@ -63,7 +63,7 @@ const Dashboard = () => {
           }
           bottomIcon={<TrendingUp className="text-[#5EC750]" size={16} />}
           percent_change={`+${stats?.users?.newLast7Days || 0}`}
-          daily_diff="New this week"
+          daily_diff="New buyers this week"
         />
         <Cards
           header="Total Bookings"
@@ -80,7 +80,7 @@ const Dashboard = () => {
           daily_diff=""
         />
         <Cards
-          header="Active Events"
+          header="Total Events"
           num={stats?.events?.total?.toLocaleString() || "0"}
           bg="bg-[#D9F7E8]/10"
           topicons={
@@ -103,11 +103,6 @@ const Dashboard = () => {
                   Revenue Breakdown
                 </h1>
               </div>
-              <div>
-                <button className="px-6 py-3 bg-[#FF7A00] text-black hover:bg-white text-[10px] md:text-xs font-black uppercase tracking-widest rounded-full transition-all shadow-lg active:scale-95">
-                  View Report
-                </button>
-              </div>
             </div>
             <div className="flex-1 w-full relative min-h-[220px]">
               <GridDemo dataset={revenueHistory || []} />
@@ -119,15 +114,6 @@ const Dashboard = () => {
               <h1 className="text-xl text-white font-bold uppercase tracking-tight">
                 Revenue History
               </h1>
-              <select
-                className="bg-white/[0.02] border border-white/[0.08] text-[10px] md:text-xs px-5 py-2.5 font-bold text-white uppercase tracking-widest rounded-full outline-none focus:border-[#FF7A00]/50 transition-colors"
-                name=""
-                id=""
-              >
-                <option className="bg-[#1C1F22] text-white" value="2024">
-                  Year: 2024
-                </option>
-              </select>
             </div>
             {/* graph content */}
             <div className="flex-1 w-full relative min-h-[300px]">

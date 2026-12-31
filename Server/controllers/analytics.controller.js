@@ -1,8 +1,8 @@
+import { moneyByOrganizer, organizerRate, sumMoney } from "../service/money.service.js";
 import EventService from "../service/event.service.js";
 import { TicketModel } from "../models/ticket.model.js";
 import { UserTicketModel } from "../models/userTicket.model.js";
 import { AdminProfile } from "../models/adminProfile.model.js";
-import UserService from "../service/user.service.js";
 import catchAsync from "../errors/catchAsync.js";
 import TicketService from "../service/ticket.service.js";
 import mongoose from "mongoose";
@@ -47,14 +47,6 @@ export const get_dashboard_stats = catchAsync(async (req, res, next) => {
 
   const { thirtyDaysAgo, sevenDaysAgo } = getDateRanges();
 
-  // 1. Total & New Users
-
-  const totalUsers = await UserService.countDocuments({ role: "user" });
-  const newRegistrations = await UserService.countDocuments({
-    role: "user",
-    createdAt: { $gte: sevenDaysAgo },
-  });
-
   // 2. Events & Bookings - scoped to this admin's own events only
   const adminScopeId = await resolveAdminScopeId(userId);
   const adminEventIds = await EventService.find({
@@ -81,34 +73,23 @@ export const get_dashboard_stats = catchAsync(async (req, res, next) => {
     ticketId: { $in: adminTicketIds },
   });
 
-  // 3. Revenue Metrics
-  // Aggregate total amount of this admin's 'paid' tickets
-  const revenueAggr = await UserTicketModel.aggregate([
-    { $match: { status: "paid", ticketId: { $in: adminTicketIds } } },
-    { $group: { _id: null, totalEarnings: { $sum: "$totalAmount" } } },
+  // 3. This organizer's buyers, not everyone on the platform.
+  const buyers = { ticketId: { $in: adminTicketIds }, status: "paid" };
+  const [totalUsers, newRegistrations] = await Promise.all([
+    UserTicketModel.distinct("userId", buyers).then((ids) => ids.length),
+    UserTicketModel.distinct("userId", { ...buyers, purchasedAt: { $gte: sevenDaysAgo } }).then((ids) => ids.length),
   ]);
 
-  // Aggregate revenue of last 30 days
-  const recentRevenueAggr = await UserTicketModel.aggregate([
-    {
-      $match: {
-        status: "paid",
-        ticketId: { $in: adminTicketIds },
-        purchasedAt: { $gte: thirtyDaysAgo },
-      },
-    },
-    { $group: { _id: null, recentEarnings: { $sum: "$totalAmount" } } },
+  // 4. Money, from the same calculation the platform's own screens use.
+  const [allTime, recent, commissionRate] = await Promise.all([
+    moneyByOrganizer({ organizerId: adminScopeId }).then(sumMoney),
+    moneyByOrganizer({ organizerId: adminScopeId, from: thirtyDaysAgo, to: new Date(Date.now() + 60_000) }).then(sumMoney),
+    organizerRate(adminScopeId),
   ]);
-
-  const totalEarnings =
-    revenueAggr.length > 0 ? revenueAggr[0].totalEarnings : 0;
-  const recentEarnings =
-    recentRevenueAggr.length > 0 ? recentRevenueAggr[0].recentEarnings : 0;
-
-  // Platform Commission Calculation (assuming 10% base rate)
-  const COMMISSION_RATE = 0.1;
-  const platformCommission = totalEarnings * COMMISSION_RATE;
-  const recentCommission = recentEarnings * COMMISSION_RATE;
+  const totalEarnings = allTime.gross - allTime.refunded;
+  const recentEarnings = recent.gross - recent.refunded;
+  const platformCommission = allTime.commission;
+  const recentCommission = recent.commission;
 
   res.status(200).json({
     success: true,
@@ -129,7 +110,7 @@ export const get_dashboard_stats = catchAsync(async (req, res, next) => {
         recentEarnings,
         platformCommission,
         recentCommission,
-        commissionRate: COMMISSION_RATE,
+        commissionRate,
       },
     },
   });

@@ -1,4 +1,5 @@
 import { DatePickerField, TimePickerField } from "@/components/form/DateTimePickers";
+import { TimeFormatButtons } from "@/components/TimeFormatSwitch";
 import { Label } from "@/components/form/InputBox";
 import { endBeforeStart, pushEndWithStart } from "@/lib/eventForm";
 
@@ -31,6 +32,7 @@ const DateTimeSection = ({ form, set, allowPast = false, legacyNoEnd = false, di
 
   return (
     <div className={disabled ? "pointer-events-none opacity-40" : undefined} aria-disabled={disabled}>
+      <TimeFormatButtons />
       <Row
         title="Starts"
         required

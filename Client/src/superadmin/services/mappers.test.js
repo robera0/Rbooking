@@ -17,3 +17,8 @@ test("expired pending orders are not offered for approval", () => {
   assert.equal(stillPayable({ expiresAt: "2020-01-01" }), false);
   assert.equal(stillPayable({ expiresAt: null }), true);
 });
+
+test("an invitation is labelled as one", () => {
+  const out = toScanResult({ type: "invitation", outcome: "checked_in", ticket: { orderNo: "I" }, event: {}, holder: { name: "Selam" } }, "now");
+  assert.equal(out.ticket.ticketType, "Guest invitation");
+});

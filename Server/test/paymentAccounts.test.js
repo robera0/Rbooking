@@ -61,7 +61,7 @@ describe("payment account switch (database)", () => {
     const expected = await getExpectedReceiver({ ticketId: o.tier });
     assert.deepEqual(expected.receiverNames, ["Selam"]);
     const sale = await sellAtDoor(
-      { staffUserId: o.userId, ticketId: o.tier._id, receiptInput: "https://x.et/r/1" },
+      { staffUserId: o.userId, ticketId: o.tier._id, receiptInput: "https://transactioninfo.ethiotelecom.et/r/1" },
       { verify: async () => ({ receipt: { transactionStatus: "Completed", creditedPartyName: "Selam", settledAmount: 500, receiptNo: "OFF1", paymentDate: new Date().toISOString() } }) },
     );
     assert.equal(sale.accountOff, true);

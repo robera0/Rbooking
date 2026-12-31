@@ -1,3 +1,4 @@
+import { useSiteLimits } from "../src/lib/useSiteLimits";
 import React, { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
@@ -274,6 +275,7 @@ const InvitationQR = () => {
 };
 
 const InvitationEditor = ({ eventId }) => {
+  const { invitationMax } = useSiteLimits();
   const navigate = useNavigate();
   const revision = useRef(0);
   const markEdited = () => {
@@ -480,9 +482,9 @@ const InvitationEditor = ({ eventId }) => {
     if (
       !Number.isInteger(parsedQuantity) ||
       parsedQuantity < 1 ||
-      parsedQuantity > 20
+      parsedQuantity > invitationMax
     ) {
-      toast.error("Generate between 1 and 20 invitations");
+      toast.error(`Generate between 1 and ${invitationMax} invitations`);
       return;
     }
 
@@ -931,13 +933,13 @@ const InvitationEditor = ({ eventId }) => {
 
                 <div>
                   <label className="block text-xs text-gray-400 mb-2">
-                    Number of invitations (1–20)
+                    Number of invitations (1–{invitationMax})
                   </label>
 
                   <input
                     type="number"
                     min={1}
-                    max={20}
+                    max={invitationMax}
                     step={1}
                     className={inputClass}
                     value={quantity}

@@ -1,5 +1,8 @@
 import catchAsync from "../errors/catchAsync.js";
 import * as actions from "../service/superAdminActions.service.js";
+import * as support from "../service/support.service.js";
+import { receiptAttemptsFor } from "../service/receiptAttempts.service.js";
+import { checkOrderReceipt as checkReceipt } from "../service/manualPayment.service.js";
 
 const ok = (res, data) => res.status(200).json({ success: true, data });
 
@@ -100,6 +103,20 @@ export const markOrderPaid = catchAsync(async (req, res) =>
   ),
 );
 
+export const checkOrderReceipt = catchAsync(async (req, res) =>
+  ok(
+    res,
+    await checkReceipt(req, req.params.orderId, {
+      receiptUrl: req.body?.receiptUrl,
+    }),
+  ),
+);
+
+export const receiptAttempts = catchAsync(async (req, res) => {
+  const ids = String(req.query?.ids || "").split(",").filter(Boolean);
+  return ok(res, await receiptAttemptsFor(ids));
+});
+
 export const checkInOrder = catchAsync(async (req, res) =>
   ok(res, await actions.checkInOrder(req, req.params.orderId)),
 );
@@ -111,4 +128,20 @@ export const undoOrderCheckIn = catchAsync(async (req, res) =>
       reason: req.body?.reason,
     }),
   ),
+);
+
+export const recordPayout = catchAsync(async (req, res) =>
+  ok(res, await support.recordPayout(req, req.params.adminId, req.body ?? {})),
+);
+export const voidPayout = catchAsync(async (req, res) =>
+  ok(res, await support.voidPayout(req, req.params.payoutId, req.body ?? {})),
+);
+export const updateContact = catchAsync(async (req, res) =>
+  ok(res, await support.updateContact(req, req.params.userId, req.body ?? {})),
+);
+export const sendPasswordLink = catchAsync(async (req, res) =>
+  ok(res, await support.sendPasswordLink(req, req.params.userId)),
+);
+export const signOutEverywhere = catchAsync(async (req, res) =>
+  ok(res, await support.signOutEverywhere(req, req.params.userId)),
 );

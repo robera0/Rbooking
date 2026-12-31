@@ -1,0 +1,13 @@
+{
+  "appId": "et.paysso.app",
+  "appName": "Paysso",
+  "webDir": "www",
+  "backgroundColor": "#121417",
+  "loggingBehavior": "debug",
+  "server": { "hostname": "app.paysso.et", "androidScheme": "https", "iosScheme": "capacitor" },
+  "ios": { "contentInset": "never", "scrollEnabled": true },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#121417", "showSpinner": false },
+    "Keyboard": { "resize": "native", "style": "DARK" }
+  }
+}

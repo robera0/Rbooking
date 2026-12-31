@@ -1,0 +1,9 @@
+/* The phone app's own styles. telegram/styles.css is not used. */
+@import "./base.css";
+@import "./frame.css";
+@import "./controls.css";
+@import "./lists.css";
+@import "./events.css";
+@import "./event.css";
+@import "./tickets.css";
+@import "./organizer.css";

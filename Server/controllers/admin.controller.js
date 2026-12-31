@@ -1,3 +1,5 @@
+import { clearEventsCache, clearSingleEventCache } from "../config/redis.js";
+import { forgetAccount } from "../utils/accountState.js";
 import AdminProfileService from "../service/adminProfile.service.js";
 import catchAsync from "../errors/catchAsync.js";
 import EventService from "../service/event.service.js";
@@ -13,6 +15,7 @@ import {
   UserAdminError,
   createUserByAdmin,
 } from "../service/userAdmin.service.js";
+import { endAppSessions } from "../service/appSession.service.js";
 import { recordAudit } from "../service/audit.service.js";
 
 const isSuperAdmin = (req) => req.user?.role === "super_admin";
@@ -38,6 +41,16 @@ const resolveAdminUserIds = async (userId) => {
     ticketId: { $in: tickets.map((ticket) => ticket._id) },
   });
 };
+
+// An organizer manages buyers and door staff. Accounts with more power, and
+// accounts the platform has banned, are only the super admin's to change.
+const hasProtectedUser = async (userIds) =>
+  Boolean(
+    await UserModel.exists({
+      _id: { $in: userIds },
+      $or: [{ role: { $in: ["admin", "super_admin"] } }, { status: "banned" }],
+    }),
+  );
 
 const ensureScopedUser = async (req, targetUserId) => {
   if (isSuperAdmin(req)) return true;
@@ -73,6 +86,7 @@ export const deleteUsers = catchAsync(async (req, res, next) => {
   }
 
   await UserService.deleteUsers(userIds);
+  await endAppSessions(userIds);
   await recordAudit({
     req,
     action: "user.delete",
@@ -95,19 +109,14 @@ export const suspendUsers = catchAsync(async (req, res, next) => {
       .json({ success: false, message: "You cannot suspend your own account" });
   }
 
+  // Suspension locks a person out of the whole platform, including every other
+  // organizer's events, so it is not an organizer's call.
   if (!isSuperAdmin(req)) {
-    const scoped = await resolveAdminUserIds(req.user.id);
-    const scopedSet = new Set(scoped.map(String));
-    const outside = userIds.filter((id) => !scopedSet.has(String(id)));
-    if (outside.length) {
-      return res.status(403).json({
-        success: false,
-        message: "You can only suspend buyers of your own events",
-      });
-    }
+    return res.status(403).json({ success: false, message: "Only Paysso support can suspend accounts" });
   }
-
   await UserService.suspendUsers(userIds);
+  await endAppSessions(userIds);
+  userIds.forEach(forgetAccount);
   await recordAudit({
     req,
     action: "user.suspend",
@@ -126,25 +135,16 @@ export const deleteEvents = catchAsync(async (req, res, next) => {
 
   // Only the organizer's own events can be deleted.
   const ownedIds = await filterOwnedEventIds(req.user.id, eventIds);
-  await EventService.deleteMany(ownedIds);
+  // Orders point at their event, so one with sales is cancelled, never removed.
+  const tierIds = await TicketModel.find({ eventId: { $in: ownedIds } }).distinct("_id");
+  if (await UserTicketModel.exists({ ticketId: { $in: tierIds }, status: { $in: ["paid", "pending", "refunded"] } })) {
+    return res.status(409).json({ success: false, message: "An event with orders cannot be deleted. Cancel it instead." });
+  }
+  await Event.updateMany({ _id: { $in: ownedIds } }, { $set: { deletedAt: new Date() } });
+  await clearEventsCache();
+  await Promise.all(ownedIds.map((id) => clearSingleEventCache(String(id))));
+  await recordAudit({ req, action: "event.delete", entityType: "event", entityId: ownedIds.join(","), message: `Deleted ${ownedIds.length} event(s)` });
   res.status(200).json({ success: true, message: "Events deleted" });
-});
-
-export const addEvent = catchAsync(async (req, res, next) => {
-  const payload = req.body;
-  const newEvent = await EventService.create({
-    type: "event", // Base required discriminator
-    name: payload.name || "Untitled Event",
-    desc: payload.desc || "",
-    dates: {
-      start: {
-        localDate: payload.date || new Date().toISOString().split("T")[0],
-      },
-    },
-    ...payload,
-  });
-
-  res.status(201).json({ success: true, event: newEvent });
 });
 
 export const addUser = catchAsync(async (req, res) => {
@@ -209,7 +209,10 @@ export const updateUser = catchAsync(async (req, res) => {
   if (!target)
     return res.status(404).json({ success: false, message: "User not found" });
 
-  if (!(await ensureScopedUser(req, userId))) {
+  if (
+    !(await ensureScopedUser(req, userId)) ||
+    (!isSuperAdmin(req) && (await hasProtectedUser([userId])))
+  ) {
     return res.status(403).json({
       success: false,
       message: "You can only manage buyers of your own events",
@@ -237,6 +240,9 @@ export const updateUser = catchAsync(async (req, res) => {
     }
     updateData.role = role;
   }
+  if (status !== undefined && !isSuperAdmin(req)) {
+    return res.status(403).json({ success: false, message: "Only Paysso support can change account status" });
+  }
   if (status !== undefined) {
     if (!["active", "suspended", "banned"].includes(status)) {
       return res
@@ -254,6 +260,7 @@ export const updateUser = catchAsync(async (req, res) => {
   const user = await UserService.findByIdAndUpdate(userId, updateData);
   if (!user)
     return res.status(404).json({ success: false, message: "User not found" });
+  if (updateData.status && updateData.status !== "active") await endAppSessions(userId);
 
   await recordAudit({
     req,

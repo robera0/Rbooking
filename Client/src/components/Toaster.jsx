@@ -1,7 +1,10 @@
 import { Toaster } from "react-hot-toast";
+import ToastWatch from "../insights/ToastWatch";
 
 const AppToaster = () => (
-  <Toaster
+  <>
+    <ToastWatch />
+    <Toaster
     position="top-center"
     toastOptions={{
       duration: 3000,
@@ -29,6 +32,7 @@ const AppToaster = () => (
       },
     }}
   />
+  </>
 );
 
 export default AppToaster;

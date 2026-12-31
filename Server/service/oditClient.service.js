@@ -9,6 +9,8 @@ if (!API_KEY) {
 
 const oditClient = axios.create({
   baseURL: "https://v.odit.et/api",
+  // Without this a stalled receipt service holds the buyer's request forever.
+  timeout: 30_000,
   headers: {
     "Content-Type": "application/json",
     "x-api-key": API_KEY,

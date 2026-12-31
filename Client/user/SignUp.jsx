@@ -10,10 +10,12 @@ import {
   Building2,
 } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import toast from "react-hot-toast";
+import { filledIn } from "@/lib/filledIn";
+import { tx } from "@/i18n";
 import { useService } from "@/Context/ServiceContext";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import api from "../src/Context/api/api.config";
@@ -33,7 +35,7 @@ const ROLE_CARDS = [
     icon: User,
     title: "As a User",
     description:
-      "Discover events worth leaving the house for, and book your tickets in seconds.",
+      "Find events and buy tickets.",
     action: "Start exploring",
     card: "bg-[#FFC43D] text-[#1B1B1B]",
     chip: "bg-[#1B1B1B] text-[#FFC43D]",
@@ -46,7 +48,7 @@ const ROLE_CARDS = [
     icon: ShieldCheck,
     title: "As an Organizer",
     description:
-      "Create your own events, sell tickets and keep every night running smoothly.",
+      "Create events, sell tickets and scan them at the door.",
     action: "Create events",
     card: "bg-[#4A0E3F] text-[#FFF4E6]",
     chip: "bg-[#FFC43D] text-[#4A0E3F]",
@@ -59,7 +61,7 @@ const ROLE_CARDS = [
     icon: Building2,
     title: "As Club Owner",
     description:
-      "Run your club, guest lists and reservations from one easy place.",
+      "Manage your tables, bookings and guest lists.",
     action: "Manage club",
     card: "bg-[#FF4B21] text-white",
     chip: "bg-[#FFC43D] text-[#FF4B21]",
@@ -93,6 +95,8 @@ const fieldLabelStyle = { color: "#F0D6B8" };
 
 const SignUp = () => {
   const navigate = useNavigate();
+  // Where the person was before signing up, for the login page.
+  const { state } = useLocation();
   const { API_URL } = useService();
   const [roleSelection, setRoleSelection] = useState(null); // null, 'user', or 'admin'
 
@@ -135,7 +139,7 @@ const SignUp = () => {
       return res.data;
     },
     onSuccess: () => {
-      toast.success("Account created successfully!");
+      toast.success(tx("Account created successfully!"));
       setFormData({
         fullname: "",
         email: "",
@@ -143,7 +147,7 @@ const SignUp = () => {
         confirmPassword: "",
         rememberMe: false,
       });
-      setTimeout(() => navigate("/login"), 1500);
+      setTimeout(() => navigate("/login", { state }), 1500);
     },
     onError: (error) => {
       toast.error(getFriendlyErrorMessage(error));
@@ -152,24 +156,27 @@ const SignUp = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    // Includes what the phone filled in by itself.
+    const details = filledIn(e.currentTarget, formData);
+    setFormData(details);
 
-    if (!formData.fullname || !formData.email || !formData.password) {
-      return toast.error("Please fill in all required fields");
+    if (!details.fullname || !details.email || !details.password) {
+      return toast.error(tx("Please fill in all required fields"));
     }
 
-    if (formData.password !== formData.confirmPassword) {
-      return toast.error("Passwords do not match");
+    if (details.password !== details.confirmPassword) {
+      return toast.error(tx("Passwords do not match"));
     }
 
-    if (formData.password.length < 8) {
-      return toast.error("Password must be at least 8 characters");
+    if (details.password.length < 8) {
+      return toast.error(tx("Password must be at least 8 characters"));
     }
 
     registerUserMutation.mutate({
-      fullname: formData.fullname,
-      email: formData.email,
-      password: formData.password,
-      rememberMe: formData.rememberMe,
+      fullname: details.fullname,
+      email: details.email,
+      password: details.password,
+      rememberMe: details.rememberMe,
     });
   };
 
@@ -186,9 +193,9 @@ const SignUp = () => {
             className="flex w-full flex-col items-center justify-center text-white"
             {...enter(0.12)}
           >
-            <h1 className="mb-2 text-2xl font-semibold">Join Paysso</h1>
+            <h1 className="mb-2 text-2xl font-semibold">{tx("Join Paysso")}</h1>
             <p className="text-center text-sm text-[#B5B5B5]">
-              How would you like to use our platform?
+              {tx("How will you use Paysso?")}
             </p>
           </motion.div>
 
@@ -199,6 +206,7 @@ const SignUp = () => {
                 <motion.button
                   key={role.id}
                   type="button"
+                  data-track={`signup-role-${role.id}`}
                   onClick={() => handleRole(role.id)}
                   whileHover={{
                     y: -10,
@@ -210,7 +218,7 @@ const SignUp = () => {
                     transition: { duration: 0.1, delay: 0 },
                   }}
                   {...enterCard(0.2 + cardIndex * 0.1, role.rotate)}
-                  className={`flex min-h-[320px] w-full max-w-[320px] flex-col rounded-[1.75rem] p-6 sm:p-4 text-left shadow-[0_25px_50px_-25px_rgba(0,0,0,0.9)] lg:w-[170px] xl:w-[230px] ${role.card}`}
+                  className={`flex w-full sm:min-h-[320px] max-w-[320px] flex-col rounded-[1.5rem] p-4 sm:rounded-[1.75rem] text-left shadow-[0_25px_50px_-25px_rgba(0,0,0,0.9)] lg:w-[170px] xl:w-[230px] ${role.card}`}
                 >
                   <span
                     className={`flex h-10 w-10 items-center justify-center rounded-xl ${role.chip}`}
@@ -218,17 +226,17 @@ const SignUp = () => {
                     <Icon className="h-5 w-5" strokeWidth={2.4} />
                   </span>
 
-                  <h2 className="mt-10 font-serif text-[26px] sm:text-[22px] leading-[1.1]">
-                    {role.title}
+                  <h2 className="mt-3 sm:mt-10 font-serif text-[22px] leading-[1.1]">
+                    {tx(role.title)}
                   </h2>
-                  <p className={`mb-4 mt-3 text-[12px] leading-relaxed ${role.muted}`}>
-                    {role.description}
+                  <p className={`mb-3 mt-1.5 sm:mb-4 sm:mt-3 text-[12px] leading-relaxed ${role.muted}`}>
+                    {tx(role.description)}
                   </p>
 
                   <span
                     className={`mt-auto inline-flex w-fit items-center gap-2 sm:gap-1.5 whitespace-nowrap rounded-full px-4 sm:px-3 py-2 text-[11px] font-bold ${role.button}`}
                   >
-                    {role.action}
+                    {tx(role.action)}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </motion.button>
@@ -238,12 +246,12 @@ const SignUp = () => {
 
           <motion.div className="mt-8" {...enter(0.5)}>
             <p className="text-[#808080] text-sm">
-              Already have an account?{" "}
+              {tx("Already have an account?")}{" "}
               <button
-                onClick={() => navigate("/login")}
+                onClick={() => navigate("/login", { state })}
                 className="text-[#FF8D28] font-semibold cursor-pointer hover:underline"
               >
-                Login
+                {tx("Login")}
               </button>
             </p>
           </motion.div>
@@ -259,20 +267,20 @@ const SignUp = () => {
             <button
               onClick={() => setRoleSelection(null)}
               className="absolute left-6 top-8 text-gray-400 hover:text-white transition-colors"
-              title="Back to selection"
-              aria-label="Back to selection"
+              title={tx("Back to selection")}
+              aria-label={tx("Back to selection")}
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="text-2xl font-semibold">User Sign Up</h1>
+            <h1 className="text-2xl font-semibold">{tx("User Sign Up")}</h1>
             <p className="text-[#808080] mt-1 text-sm">
-              Already have an account ?{" "}
+              {tx("Already have an account ?")}{" "}
               <span>
                 <button
-                  onClick={() => navigate("/login")}
+                  onClick={() => navigate("/login", { state })}
                   className="text-[#FF8D28] font-semibold cursor-pointer"
                 >
-                  Login
+                  {tx("Login")}
                 </button>
               </span>
             </p>
@@ -290,7 +298,7 @@ const SignUp = () => {
             {/* full name */}
             <div className="flex flex-col gap-2">
               <label htmlFor="signup-fullname" className={fieldLabelClass} style={fieldLabelStyle}>
-                Full name
+                {tx("Full name")}
               </label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2">
@@ -301,7 +309,7 @@ const SignUp = () => {
                   name="fullname"
                   value={formData.fullname}
                   onChange={handleChange}
-                  placeholder="Enter your full name"
+                  placeholder={tx("Enter your full name")}
                   type="text"
                   required
                   className="h-12 w-full pl-12 pr-4 rounded-xl text-sm font-medium text-white outline-none transition-all placeholder:text-white/50"
@@ -315,7 +323,7 @@ const SignUp = () => {
             {/* email */}
             <div className="flex flex-col gap-2">
               <label htmlFor="signup-email" className={fieldLabelClass} style={fieldLabelStyle}>
-                Email
+                {tx("Email")}
               </label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2">
@@ -326,7 +334,7 @@ const SignUp = () => {
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  placeholder="Enter your email"
+                  placeholder={tx("Enter your email")}
                   type="email"
                   required
                   className="h-12 w-full pl-12 pr-4 rounded-xl text-sm font-medium text-white outline-none transition-all placeholder:text-white/50"
@@ -340,7 +348,7 @@ const SignUp = () => {
             {/* password */}
             <div className="flex flex-col gap-2">
               <label htmlFor="signup-password" className={fieldLabelClass} style={fieldLabelStyle}>
-                Password
+                {tx("Password")}
               </label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2">
@@ -351,7 +359,7 @@ const SignUp = () => {
                   name="password"
                   value={formData.password}
                   onChange={handleChange}
-                  placeholder="Enter your password"
+                  placeholder={tx("Enter your password")}
                   type={showPassword ? "text" : "password"}
                   required
                   className="h-12 w-full pl-12 pr-14 rounded-xl text-sm font-medium text-white outline-none transition-all placeholder:text-white/50"
@@ -362,7 +370,7 @@ const SignUp = () => {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? tx("Hide password") : tx("Show password")}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-white/50 hover:text-white"
                 >
                   {showPassword ? (
@@ -377,7 +385,7 @@ const SignUp = () => {
             {/* confirm password */}
             <div className="flex flex-col gap-2">
               <label htmlFor="signup-confirm" className={fieldLabelClass} style={fieldLabelStyle}>
-                Confirm password
+                {tx("Confirm password")}
               </label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2">
@@ -388,7 +396,7 @@ const SignUp = () => {
                   name="confirmPassword"
                   value={formData.confirmPassword}
                   onChange={handleChange}
-                  placeholder="Confirm your password"
+                  placeholder={tx("Confirm your password")}
                   type={showConfirmPassword ? "text" : "password"}
                   required
                   className="h-12 w-full pl-12 pr-14 rounded-xl text-sm font-medium text-white outline-none transition-all placeholder:text-white/50"
@@ -399,7 +407,7 @@ const SignUp = () => {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((prev) => !prev)}
-                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                  aria-label={showConfirmPassword ? tx("Hide password") : tx("Show password")}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-white/50 hover:text-white"
                 >
                   {showConfirmPassword ? (
@@ -414,7 +422,7 @@ const SignUp = () => {
             {formData.confirmPassword &&
               formData.password !== formData.confirmPassword && (
                 <p className="-mt-2 text-xs text-red-400">
-                  Passwords do not match
+                  {tx("Passwords do not match")}
                 </p>
               )}
 
@@ -429,13 +437,14 @@ const SignUp = () => {
                 style={{ accentColor: "#FF7A00" }}
               />
               <span className="text-[11px] font-semibold" style={{ color: "#D8C3AE" }}>
-                Remember me
+                {tx("Remember me")}
               </span>
             </label>
 
             {/* submit */}
             <button
               type="submit"
+              data-track="sign-up"
               disabled={registerUserMutation.isPending}
               className="flex w-full items-center justify-center gap-3 py-4 rounded-2xl font-black text-base transition-all active:scale-[0.97] disabled:opacity-50"
               style={{
@@ -447,7 +456,7 @@ const SignUp = () => {
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-black/30 border-t-black" />
               ) : (
                 <>
-                  Sign Up
+                  {tx("Sign Up")}
                   <ArrowRight size={18} strokeWidth={3} />
                 </>
               )}

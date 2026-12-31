@@ -1,7 +1,7 @@
 import React from "react";
 
 const Sport = () => {
-  return <div>Sport</div>;
+  return <h1>Sport</h1>;
 };
 
 export default Sport;

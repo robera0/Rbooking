@@ -95,6 +95,10 @@ const adminProfileSchema = new mongoose.Schema(
     },
     verificationNote: { type: String, default: "" },
     rejectionReason: { type: String, default: "" },
+    // An organizer made in Telegram waiting to be allowed to sell paid tickets,
+    // and the draft they tried to publish.
+    approvalRequestedAt: { type: Date, default: null },
+    approvalEventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", default: null },
 
     // Platform commission override for this organizer (null = platform rate).
     commissionRate: { type: Number, default: null, min: 0, max: 1 },

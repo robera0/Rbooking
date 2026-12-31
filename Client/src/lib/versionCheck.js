@@ -1,12 +1,13 @@
 // Keeps phones and PCs from running an old copy of the site after a deploy.
 //
-// Why it is needed: the site is one hashed script (assets/index-XXXX.js) that
+// Why it is needed: the site is one hashed script (assets/main-XXXX.js) that
 // index.html points to. If a browser keeps an old index.html, it keeps
 // running the old script against the new server and pages can break until
 // the person hard-refreshes (which phones cannot do). Here the page asks the
 // server for a fresh index.html, compares the script name, and reloads itself
 // when they differ.
-const BUNDLE = /\/assets\/index-[\w-]+\.js/;
+// "main" since the Telegram app became a second page of the same build.
+const BUNDLE = /\/assets\/(?:index|main)-[\w-]+\.js/;
 const GUARD_KEY = "paysso_version_reload_at";
 const GUARD_MS = 60 * 1000;
 

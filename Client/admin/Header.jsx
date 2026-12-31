@@ -196,7 +196,7 @@ const Header = ({ onMenuToggle }) => {
             ></div>
 
             {/* Name */}
-            <div className="hidden md:flex flex-col items-start bg-transparent text-left">
+            <div data-private className="hidden md:flex flex-col items-start bg-transparent text-left">
               <span className="text-white text-sm font-bold leading-tight">
                 {userName || "Admin User"}
               </span>

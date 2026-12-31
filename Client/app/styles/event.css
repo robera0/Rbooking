@@ -1,0 +1,160 @@
+/* One event: the whole poster, its facts, the tickets and the bar. */
+.layer:has(.poster-page)::before {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  height: calc(var(--top) + 64px);
+  background: linear-gradient(#121417aa, #12141700);
+  content: "";
+  pointer-events: none;
+}
+.scroll.poster-page.bare {
+  padding-top: 0;
+}
+.hero {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 74vh;
+  object-fit: contain;
+}
+.plain-page main {
+  padding-top: 62px;
+}
+.over-buttons {
+  position: absolute;
+  top: calc(var(--top) + 8px);
+  right: 20px;
+  left: 20px;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #121417cc;
+  pointer-events: auto;
+}
+.edge [data-section="about"] {
+  padding: 0 20px;
+}
+h1.event-name {
+  padding-top: 20px;
+  font-size: 33px;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+.facts-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 18px;
+  border-block: 1px solid #2c3035;
+}
+.facts-two > * {
+  min-width: 0;
+  padding: 13px 10px 13px 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: left;
+}
+.facts-two > * + * {
+  padding-left: 16px;
+  border-left: 1px solid #2c3035;
+}
+.facts-two b {
+  display: block;
+  color: #fff;
+  font-size: 16.5px;
+  line-height: 1.3;
+}
+.tier-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 16.5px;
+  font-weight: 600;
+}
+.tier-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 72px;
+  padding: 12px 0;
+  font-weight: 600;
+  text-align: left;
+}
+.tier-name:disabled {
+  color: var(--quiet);
+}
+.tier-name small {
+  display: block;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.step strong {
+  min-width: 20px;
+  text-align: center;
+}
+.step button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--line);
+}
+/* 44px to the finger. */
+.step button::after {
+  position: absolute;
+  inset: -3px;
+  content: "";
+}
+.step button.more {
+  background: #fff;
+  color: var(--bg);
+}
+.step button:disabled {
+  opacity: 0.35;
+}
+.bottom.buy {
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  background: var(--bar);
+}
+.buy p {
+  min-width: 0;
+}
+.buy p b {
+  display: block;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.buy p small {
+  display: block;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.buy .button {
+  flex: none;
+  width: auto;
+  margin-left: auto;
+  padding: 12px 30px;
+}

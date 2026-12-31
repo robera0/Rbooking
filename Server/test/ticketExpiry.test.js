@@ -80,10 +80,10 @@ test("live pending and paid orders are untouched", async () => {
   assert.equal(await stock(tier), 3);
 });
 
-test("expired orders older than a day are deleted", async () => {
+test("expired orders are kept 14 days so a late payment can still be approved, then deleted", async () => {
   const tier = await makeTier(3);
-  const old = await makeOrder(tier, { status: "expired", expiresAt: new Date(Date.now() - 25 * 60 * MIN) });
-  const recent = await makeOrder(tier, { status: "expired", expiresAt: new Date(Date.now() - 60 * MIN) });
+  const old = await makeOrder(tier, { status: "expired", expiresAt: new Date(Date.now() - 15 * 24 * 60 * MIN) });
+  const recent = await makeOrder(tier, { status: "expired", expiresAt: new Date(Date.now() - 13 * 24 * 60 * MIN) });
   await expirePendingTickets();
   assert.equal(await statusOf(old), undefined);
   assert.equal(await statusOf(recent), "expired");

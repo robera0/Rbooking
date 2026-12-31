@@ -2,6 +2,7 @@ import { isRouteErrorResponse, useNavigate, useRouteError } from "react-router-d
 import { useEffect } from "react";
 import { AlertTriangle, ArrowLeft, RotateCw } from "lucide-react";
 import { reloadIfStale } from "@/lib/versionCheck";
+import { noteIssue } from "@/insights/track.js";
 
 const isNotFound = (error) =>
   (isRouteErrorResponse(error) && error.status === 404) ||
@@ -19,6 +20,10 @@ export default function AdminErrorPage() {
   useEffect(() => {
     if (!notFound) reloadIfStale();
   }, [notFound]);
+
+  useEffect(() => {
+    noteIssue({ kind: "route", text: error?.statusText || error?.message || "Page failed to open" });
+  }, [error]);
 
   return (
     <div className="flex min-h-[60vh] w-full items-center justify-center p-4">

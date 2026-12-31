@@ -87,3 +87,14 @@ export function normalizeDatesUpdate(existing, incoming) {
 
   return base;
 }
+
+// True when a save is news to ticket holders: the event was just postponed, or
+// its new date changed.
+export function postponementChanged(before, after) {
+  if (after?.status?.code !== "postponed") return false;
+  if (before?.status?.code !== "postponed") return true;
+  if ((before.dateTbd === true) !== (after.dateTbd === true)) return true;
+  if (after.dateTbd === true) return false;
+  const when = (dates) => String(new Date(dates?.start?.dateTime ?? dates?.start?.localDate ?? 0).getTime());
+  return when(before) !== when(after);
+}

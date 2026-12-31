@@ -2,16 +2,65 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/P_logo.png" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Irish+Grover&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="icon" type="image/svg+xml" href="/P_logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Paysso</title>
+    <!-- Open the connections the first screen needs before the code asks. -->
+    <link rel="preconnect" href="https://api.paysso.et" crossorigin="use-credentials" />
+    <link rel="preconnect" href="https://res.cloudinary.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fonts load in the background so text shows straight away. -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Onest:wght@100..900&family=Poppins:wght@400;500;600;700;800;900&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <!-- seo:start (public/seo/page.php replaces this block for each page) -->
+    <title>Paysso | Event tickets in Ethiopia</title>
+    <meta name="description" content="Find events, concerts and festivals in Ethiopia and get your tickets on Paysso." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Paysso" />
+    <meta property="og:title" content="Paysso | Event tickets in Ethiopia" />
+    <meta property="og:description" content="Find events, concerts and festivals in Ethiopia and get your tickets on Paysso." />
+    <meta property="og:image" content="https://paysso.et/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- seo:end -->
+    <script>
+      // On an event link, ask for the event and its page's files right away.
+      (function () {
+        var link = location.pathname.match(/^\/events\/(?:[^/]*-)?([a-f0-9]{24})(?:\/tickets\/([a-f0-9]{24}))?\/?$/i);
+        if (!link || !window.fetch) return;
+        /*event-files*/[].forEach(function (file) {
+          var tag = document.createElement("link");
+          var style = /\.css$/.test(file);
+          tag.rel = style ? "preload" : "modulepreload";
+          if (style) tag.as = "style";
+          tag.crossOrigin = "";
+          tag.href = file;
+          document.head.appendChild(tag);
+        });
+        var base = "%VITE_API_URL%";
+        var path = "/api/events/" + link[1] + (link[2] ? "/tickets/" + link[2] : "");
+        window.__payssoEarly = {
+          path: path,
+          answer: fetch((base.charAt(0) === "%" ? "" : base) + path, { credentials: "include" })
+            .then(function (res) { return res.ok ? res.json() : null; })
+            .catch(function () { return null; }),
+        };
+      })();
+    </script>
+    <style>
+      /* Shown until the app has loaded, so visitors never see a blank page. */
+      body { margin: 0; background: #121417; }
+      .boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+      .boot img { width: 64px; height: auto; animation: boot 1.2s ease-in-out infinite alternate; }
+      @keyframes boot { from { opacity: 0.35; } to { opacity: 1; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot"><img src="/P_logo.svg" alt="Paysso" /></div><!-- seo:body --></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

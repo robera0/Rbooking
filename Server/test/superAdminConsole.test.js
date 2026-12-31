@@ -206,12 +206,12 @@ test("me returns the signed-in super admin", async () => {
 test("overview totals paid, refunded, commission and payout due", async () => {
   const { status, body } = await get("/overview?range=30d");
   assert.equal(status, 200);
-  assert.equal(body.data.kpis.revenue.gross, 1000);
+  assert.equal(body.data.kpis.revenue.gross, 1300);
   assert.equal(body.data.kpis.revenue.refunded, 300);
   assert.equal(body.data.kpis.revenue.commission, 100);
-  assert.equal(body.data.kpis.revenue.net, 600);
+  assert.equal(body.data.kpis.revenue.net, 900);
   assert.equal(body.data.kpis.revenue.paidOut, 100);
-  assert.equal(body.data.kpis.revenue.payoutDue, 500);
+  assert.equal(body.data.kpis.revenue.payoutDue, 800);
   assert.equal(body.data.kpis.orders.pending, 1);
   assert.equal(body.data.kpis.orders.expiringSoon, 1);
 });
@@ -242,20 +242,20 @@ test("organizers list shows gross, commission, refunds and balance", async () =>
   assert.equal(status, 200);
   assert.equal(body.meta.total, 1);
   assert.equal(body.data[0].organizationName, "Org One");
-  assert.equal(body.data[0].gross, 1000);
+  assert.equal(body.data[0].gross, 1300);
   assert.equal(body.data[0].commission, 100);
   assert.equal(body.data[0].refunded, 300);
   assert.equal(body.data[0].paidOut, 100);
-  assert.equal(body.data[0].balance, 500);
+  assert.equal(body.data[0].balance, 800);
 });
 
 test("organizer detail reports the same balance", async () => {
   const { status, body } = await get(`/organizers/${seeded.organizer._id}`);
   assert.equal(status, 200);
-  assert.equal(body.data.stats.gross, 1000);
+  assert.equal(body.data.stats.gross, 1300);
   assert.equal(body.data.stats.refunded, 300);
   assert.equal(body.data.stats.paidOut, 100);
-  assert.equal(body.data.stats.balance, 500);
+  assert.equal(body.data.stats.balance, 800);
   assert.equal(body.data.recentOrders.length, 3);
 });
 
@@ -289,6 +289,17 @@ test("orders list filters by status and totals the matched rows", async () => {
   assert.equal(paid.body.data[0].event.name, "Test Event");
 });
 
+test("orders are found by buyer, event, order number and filters", async () => {
+  const count = async (query) => (await get(`/orders?${query}`)).body.meta.total;
+  assert.equal(await count("q=Buyer"), 3);
+  assert.equal(await count("q=buyer%40example"), 3);
+  assert.equal(await count("q=Test%20Event"), 3);
+  assert.equal(await count("q=ORD-REFUND"), 1);
+  assert.equal(await count(`eventId=${seeded.event._id}&status=paid`), 1);
+  assert.equal(await count(`organizerId=${seeded.organizer._id}&q=PENDING`), 1);
+  assert.equal(await count("q=nothing-like-this"), 0);
+});
+
 test("order detail returns the order and timeline", async () => {
   const { status, body } = await get(`/orders/${seeded.paid._id}`);
   assert.equal(status, 200);
@@ -300,14 +311,14 @@ test("order detail returns the order and timeline", async () => {
 test("revenue and per-organizer revenue reconcile", async () => {
   const revenue = await get("/revenue?range=30d");
   assert.equal(revenue.status, 200);
-  assert.equal(revenue.body.data.gross, 1000);
+  assert.equal(revenue.body.data.gross, 1300);
   assert.equal(revenue.body.data.refunded, 300);
-  assert.equal(revenue.body.data.net, 600);
-  assert.equal(revenue.body.data.payoutDue, 500);
+  assert.equal(revenue.body.data.net, 900);
+  assert.equal(revenue.body.data.payoutDue, 800);
 
   const byOrganizer = await get("/revenue/organizers?range=30d");
   assert.equal(byOrganizer.status, 200);
-  assert.equal(byOrganizer.body.data[0].balance, 500);
+  assert.equal(byOrganizer.body.data[0].balance, 800);
 });
 
 test("scans, settings and audit are readable", async () => {

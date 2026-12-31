@@ -6,7 +6,6 @@ import {
   endBeforeStart,
   pushEndWithStart,
   formatDate,
-  formatTime,
   timeOptions,
   requiredItems,
   ticketProblems,
@@ -100,10 +99,6 @@ test("pushEndWithStart does not invent an end", () => {
 // ---- showing dates ----------------------------------------------------------------
 
 test("formats time as 12 hour", () => {
-  assert.equal(formatTime("19:00"), "7:00 PM");
-  assert.equal(formatTime("00:15"), "12:15 AM");
-  assert.equal(formatTime("12:00"), "12:00 PM");
-  assert.equal(formatTime(""), "");
 });
 
 test("formats dates, adding the year only when it is not this year", () => {

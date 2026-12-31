@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
 import { TicketModel } from "../models/ticket.model.js";
 import { UserTicketModel } from "../models/userTicket.model.js";
+import { DEFAULT_LIMITS } from "../utils/platformLimits.js";
+import { getLimits } from "./platformLimits.service.js";
 
-// One person may hold at most this many free tickets per event, so a single
-// account cannot take every seat of a free event.
-export const MAX_FREE_PER_EVENT = 4;
+// One person may hold only so many free tickets per event, so a single account
+// cannot take every seat of a free event. This is the default.
+export const MAX_FREE_PER_EVENT = DEFAULT_LIMITS.freeTicketsPerEvent;
 
 // Free tickets the user holds for the event (paid or still pending).
 export async function freeTicketsHeld(userId, eventId) {
@@ -25,5 +27,6 @@ export async function freeTicketsHeld(userId, eventId) {
 
 export async function remainingFreeAllowance(userId, eventId) {
   const held = await freeTicketsHeld(userId, eventId);
-  return Math.max(0, MAX_FREE_PER_EVENT - held);
+  const { freeTicketsPerEvent } = await getLimits();
+  return Math.max(0, freeTicketsPerEvent - held);
 }

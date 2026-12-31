@@ -347,6 +347,9 @@ test("user status, role and soft delete are guarded", async () => {
   await rejects(deleteUser(req, String(seeded.superAdmin._id)), 400);
 
   await deleteUser(req, String(seeded.buyer._id), { reason: "Spam" });
+  await updateUser(req, String(seeded.buyer._id), { status: "active" });
+  assert.equal((await UserModel.findById(seeded.buyer._id)).deletedAt, null);
+  await deleteUser(req, String(seeded.buyer._id), { reason: "Spam" });
   const deleted = await UserModel.findById(seeded.buyer._id).lean();
   assert.ok(deleted.deletedAt);
   assert.equal(deleted.status, "banned");

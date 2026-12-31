@@ -44,7 +44,9 @@ const handleDuplicateKeyError = (error) => {
 };
 
 export default (err, req, res, _next) => {
-    console.log(err);
+    // A refused request is a warning; only a server fault is an error.
+    const refused = (err.statusCode ?? err.status ?? 500) < 500;
+    (refused ? console.warn : console.error)(err);
     err.statusCode = err.statusCode ?? 500;
     err.status = err.status ?? "failure";
 

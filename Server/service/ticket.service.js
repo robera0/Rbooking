@@ -4,6 +4,18 @@ import { Event } from "../models/events.model.js";
 import { UserTicketModel } from "../models/userTicket.model.js";
 import Transaction from "../models/transaction.model.js";
 import mongoose from "mongoose";
+// Telegram buyers have a placeholder address; screens show "Telegram" instead.
+const endsWith = (field, regex) => ({ $regexMatch: { input: { $ifNull: [field, ""] }, regex } });
+const shownEmail = (field) => ({
+  $switch: {
+    branches: [
+      { case: endsWith(field, /@telegram\.invalid$/), then: "Telegram" },
+      { case: endsWith(field, /@deleted\.invalid$/), then: "Deleted account" },
+    ],
+    default: { $ifNull: [field, ""] },
+  },
+});
+
 class TicketService {
   static async create(data, session) {
     const [ticket] = await UserTicketModel.create([data], { session });
@@ -73,7 +85,7 @@ class TicketService {
           localField: "userId",
           foreignField: "_id",
           as: "user",
-          pipeline: [{ $project: { email: 1, username: 1 } }],
+          pipeline: [{ $project: { email: shownEmail("$email"), username: 1 } }],
         },
       },
       { $unwind: { path: "$user", preserveNullAndEmptyArrays: true } },
@@ -92,7 +104,13 @@ class TicketService {
           customerName: {
             $cond: [
               { $eq: ["$channel", "door"] },
-              "Door sale",
+              {
+                $cond: [
+                  { $gt: ["$payerName", ""] },
+                  { $concat: ["$payerName", " (door)"] },
+                  "Door sale",
+                ],
+              },
               {
                 $trim: {
                   input: {

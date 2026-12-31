@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { resolvePackages, presentPackage } from "../utils/addonPackages.js";
 
 const platformSettingSchema = new mongoose.Schema(
   {
@@ -12,7 +13,14 @@ const platformSettingSchema = new mongoose.Schema(
     currency: { type: String, default: "ETB", trim: true },
     timezone: { type: String, default: "Africa/Addis_Ababa", trim: true },
     supportEmail: { type: String, default: "", trim: true },
+    // Only values a super admin changed; see utils/platformLimits.js.
+    limits: { type: mongoose.Schema.Types.Mixed, default: {} },
+    // Website tracking; see service/insightSettings.service.js.
+    insights: { type: mongoose.Schema.Types.Mixed, default: {} },
     allowManualPayments: { type: Boolean, default: false },
+    // Where Telegram buyers pay: inside the mini app, on the website, or
+    // not at all (free tickets only). See service/telegramPayment.service.js.
+    telegramPayment: { type: String, enum: ["in_app", "website", "off"], default: "in_app" },
     // Paid extras organizers can order for an event (wristbands, gate staff).
     addons: {
       wristband: {
@@ -24,6 +32,11 @@ const platformSettingSchema = new mongoose.Schema(
         // Per person, per event.
         pricePerPerson: { type: Number, default: 0, min: 0 },
       },
+      // What organizers can order. Validated by utils/addonPackageSchema.js.
+      packages: { type: [mongoose.Schema.Types.Mixed], default: undefined },
+      // True once the super admin has saved a list, even an empty one. Until
+      // then the two prices above are shown as default packages.
+      packagesSaved: { type: Boolean, default: false },
       payment: {
         telebirrPhone: { type: String, default: "", trim: true },
         // Exactly as Telebirr prints it; receipts are matched on this name.
@@ -57,6 +70,8 @@ export function normalizeAddons(addons) {
       enabled: Boolean(a.gateStaff?.enabled),
       pricePerPerson: Number(a.gateStaff?.pricePerPerson) || 0,
     },
+    packages: resolvePackages(a).map(presentPackage),
+    packagesSaved: Boolean(a.packagesSaved),
     payment: {
       telebirrPhone: a.payment?.telebirrPhone || "",
       receiverName: a.payment?.receiverName || "",

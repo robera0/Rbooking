@@ -16,6 +16,7 @@ import {
 } from "../controllers/user.controller.js";
 import { upload } from "../controllers/events.controller.js";
 import { signupClub } from "../controllers/club.controller.js";
+import { singleImage } from "../utils/imageUpload.js";
 import rateLimit from "express-rate-limit";
 import passport from "../config/googleAuth.js";
 import {
@@ -92,7 +93,7 @@ authRouter.get(
 authRouter.get("/user", authenticateTokenMiddleware, user);
 authRouter.post("/signup/user", register);
 authRouter.post("/signup/admin", upload.single("coverPage"), registerAdmin);
-authRouter.post("/signup/club-owner", upload.single("coverPage"), signupClub);
+authRouter.post("/signup/club-owner", singleImage("coverPage"), signupClub);
 
 authRouter.post("/login", login);
 authRouter.post("/forgot-password", resetLimiter(5), verifyEmail);

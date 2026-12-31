@@ -1,4 +1,3 @@
-import multer from "multer";
 import redisClient, {
   REDIS_PREFIX,
   safeGet,
@@ -10,8 +9,10 @@ import EventService from "../service/event.service.js";
 import catchAsync from "../errors/catchAsync.js";
 import mongoose from "mongoose";
 import { Event } from "../models/events.model.js";
+import { cancelEventSales } from "../service/eventCancellation.service.js";
 import { resolveStatusUpdate } from "../utils/eventStatus.js";
-import { normalizeDatesUpdate } from "../utils/postponement.js";
+import { normalizeDatesUpdate, postponementChanged } from "../utils/postponement.js";
+import { eventPostponed } from "../service/telegramNotify.service.js";
 import { validateEventDates } from "../utils/eventDates.js";
 import AppError from "../errors/AppError.js";
 import { adminOwnsEvent } from "../utils/adminOwnership.js";
@@ -21,7 +22,7 @@ import {
 } from "../service/ticketSync.service.js";
 import { parseShowAvailability } from "../utils/showAvailability.js";
 import { safeParse } from "../utils/safeParse.js";
-import { escapeRegex } from "../utils/escapeRegex.js";
+import { anySpacing, escapeRegex } from "../utils/escapeRegex.js";
 import { eventHasEnded } from "../utils/eventEnded.js";
 import { normalizeSpotify } from "../utils/spotify.js";
 import { normalizeForm } from "../utils/registrationForm.js";
@@ -38,11 +39,25 @@ import {
   saveInvitationDesign as saveInvitationDesignService,
   InvitationError,
 } from "../service/invitation.service.js";
+import { eventPath } from "../utils/eventLink.js";
+import { getLimits } from "../service/platformLimits.service.js";
 import {
   InvitationDesignError,
   validateInvitationDesignUpload,
 } from "../utils/invitationDesign.js";
 import "dotenv/config";
+import { upload } from "../utils/eventUpload.js";
+import { telegramCreateProblem, telegramSaveProblem } from "../service/telegramEventRules.service.js";
+import {
+  APPROVAL_NEEDED,
+  APPROVAL_REQUIRED_MESSAGE,
+  hasPaid,
+  isOnSaleStatus,
+  newlyPaid,
+  requestApproval,
+  tiersFrom,
+  unapprovedOwner,
+} from "../service/paidSaleApproval.service.js";
 
 const URL =
   process.env.NODE_ENV === "production"
@@ -50,20 +65,15 @@ const URL =
     : "http://localhost:5173";
 //ADD EVENTS
 
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, "uploads/");
-  },
+export { upload };
 
-  filename: function (req, file, cb) {
-    const uniqueName =
-      Date.now() + "-" + file.originalname.replace(/\s+/g, "-");
-
-    cb(null, uniqueName);
-  },
-});
-
-export const upload = multer({ storage });
+// Removes the temporary files multer saved for a request we are refusing.
+const discardUploads = (files = []) =>
+  files.forEach((file) =>
+    fs.unlink(file.path, (error) => {
+      if (error) console.error("Failed to delete temp file:", file.path, error);
+    }),
+  );
 
 // Answers with the message when the dates are not acceptable, so the page can
 // show it next to the field.
@@ -106,11 +116,12 @@ export const addEvent = catchAsync(async (req, res, next) => {
   } = req.body;
   const userId = new mongoose.Types.ObjectId(req.user.id);
 
-  const normalizedType = type?.toLowerCase();
+  const normalizedType = typeof type === "string" ? type.toLowerCase() : "";
 
   // The create page autosaves before an event type is chosen. Say so plainly
   // instead of letting Mongoose fail with a 500 about a missing discriminator.
   if (!normalizedType || !Event.discriminators?.[normalizedType]) {
+    discardUploads(req.files);
     return res.status(400).json({
       success: false,
       code: "INVALID_TYPE",
@@ -136,6 +147,7 @@ export const addEvent = catchAsync(async (req, res, next) => {
     links.venues = {};
   }
   if (!links.venues.name) {
+    discardUploads(req.files);
     return res
       .status(400)
       .json({ success: false, message: "Venue name  is required" });
@@ -143,7 +155,24 @@ export const addEvent = catchAsync(async (req, res, next) => {
 
   const addProblem = datesProblem(dates, { requireEnd: status === "published" });
   if (addProblem) {
+    discardUploads(req.files);
     return res.status(400).json({ success: false, message: addProblem });
+  }
+
+  // A paid event of an organizer awaiting approval is kept as a draft.
+  const unapproved = await unapprovedOwner(req, userId);
+  const heldForApproval = Boolean(
+    unapproved && isOnSaleStatus(status) && Array.isArray(priceRanges) && hasPaid(tiersFrom(priceRanges)),
+  );
+  if (heldForApproval) status = "draft";
+  // The phone app uses the mini app's event screens, so its rules hold too.
+  if (req.user.telegram || req.user.app) {
+    const refused = telegramCreateProblem(status);
+    if (refused) {
+      discardUploads(req.files);
+      return res.status(400).json({ success: false, message: refused });
+    }
+    status = "draft";
   }
   priceRanges = (Array.isArray(priceRanges) ? priceRanges : []).map((p) =>
     p?.isFree ? { ...p, min: 0, max: 0 } : p,
@@ -212,6 +241,7 @@ export const addEvent = catchAsync(async (req, res, next) => {
   }
 
   await clearEventsCache();
+  if (heldForApproval) await requestApproval(unapproved._id, newEvent._id);
 
   try {
     await notificationModel.findOneAndUpdate(
@@ -234,10 +264,28 @@ export const addEvent = catchAsync(async (req, res, next) => {
   res.status(200).json({
     success: true,
     event: newEvent,
+    ...(heldForApproval && { code: APPROVAL_NEEDED }),
 
     message: "event created successfully",
   });
 });
+
+// Each pass with the QR image the gate scans.
+export const invitationPasses = (invitations) =>
+  Promise.all(
+    invitations.map(async (invitation) => ({
+      _id: invitation._id,
+      ticketId: invitation.ticketId,
+      guestName: invitation.guestName,
+      qrCode: await QRCode.toDataURL(
+        JSON.stringify({
+          userTicketId: invitation._id,
+          token: invitation.ticketId,
+        }),
+        { width: 600, margin: 2, color: { dark: "#000000", light: "#ffffff" } },
+      ),
+    })),
+  );
 
 export const createInvitation = catchAsync(async (req, res) => {
   const { eventId } = req.params;
@@ -255,24 +303,7 @@ export const createInvitation = catchAsync(async (req, res) => {
   }
 
   const { invitations, orderId, eventName } = created;
-  const results = await Promise.all(
-    invitations.map(async (invitation) => ({
-      _id: invitation._id,
-      ticketId: invitation.ticketId,
-      guestName: invitation.guestName,
-      qrCode: await QRCode.toDataURL(
-        JSON.stringify({
-          userTicketId: invitation._id,
-          token: invitation.ticketId,
-        }),
-        {
-          width: 600,
-          margin: 2,
-          color: { dark: "#000000", light: "#ffffff" },
-        },
-      ),
-    })),
-  );
+  const results = await invitationPasses(invitations);
 
   await clearSingleEventCache(eventId);
 
@@ -381,8 +412,23 @@ export const createTickets = catchAsync(async (req, res, next) => {
     return res.status(400).json({ message: "Invalid event ID" });
   }
 
-  if (!(await EventService.findById(eventId))) {
+  // Same answer for a missing event and someone else's, so ids can't be probed.
+  const event = await EventService.findById(eventId);
+  if (
+    !event ||
+    event.deletedAt ||
+    (req.user.role !== "super_admin" && !(await adminOwnsEvent(req.user.id, event)))
+  ) {
     return res.status(404).json({ message: "Event not found" });
+  }
+
+  const unapproved = await unapprovedOwner(req, event.adminId?._id ?? event.adminId);
+  if (unapproved && isOnSaleStatus(event.status) && Array.isArray(tickets)) {
+    const stored = await TicketModel.find({ eventId }).lean();
+    if (newlyPaid(tiersFrom(tickets), stored)) {
+      await requestApproval(unapproved._id, eventId);
+      return res.status(409).json({ code: APPROVAL_NEEDED, message: APPROVAL_REQUIRED_MESSAGE });
+    }
   }
 
   try {
@@ -462,8 +508,12 @@ export const getEvents = catchAsync(async (req, res, next) => {
 
   if (search) {
     query.$or = [
-      { name: { $regex: search, $options: "i" } },
+      // "doomsday" also finds "DOOMS DAY".
+      { name: { $regex: anySpacing(req.query.search), $options: "i" } },
       { "artist.name": { $regex: search, $options: "i" } },
+      { "artist.supporting": { $regex: search, $options: "i" } },
+      // A film night is looked for by the film, which only the text names.
+      ...(search.length >= 3 ? [{ desc: { $regex: search, $options: "i" } }] : []),
       { "links.venues.name": { $regex: search, $options: "i" } },
       { type: { $regex: search, $options: "i" } },
     ];
@@ -476,7 +526,7 @@ export const getEvents = catchAsync(async (req, res, next) => {
   const allTickets = await TicketModel.find({
     eventId: { $in: eventIds },
     isActive: { $ne: false },
-  });
+  }).lean();
   // Group Tickets for an event
   const ticketsByEvent = allTickets.reduce((acc, ticket) => {
     const key = ticket?.eventId?.toString();
@@ -502,7 +552,7 @@ export const getEvents = catchAsync(async (req, res, next) => {
 // FETCH EVENTS
 
 export const featuredEvents = catchAsync(async (req, res, next) => {
-  const limit = 4;
+  const limit = (await getLimits()).featuredCount;
   const cacheKey = `${REDIS_PREFIX}events:featured`;
   const cachedEvent = await safeGet(cacheKey);
   if (cachedEvent) {
@@ -526,7 +576,7 @@ export const featuredEvents = catchAsync(async (req, res, next) => {
   const allTickets = await TicketModel.find({
     eventId: { $in: eventIds },
     isActive: { $ne: false },
-  });
+  }).lean();
 
   const ticketsByEvent = allTickets.reduce((acc, ticket) => {
     const key = ticket?.eventId?.toString();
@@ -566,7 +616,8 @@ export const generateEventQR = catchAsync(async (req, res, next) => {
     return res.status(404).json({ message: "No tickets found for this event" });
   }
 
-  const url = `${URL}/events/${eventId}/tickets/${firstTicket._id}`;
+  // The same readable link the website shares.
+  const url = `${URL}${eventPath(event, event.adminId?.organizationName)}/tickets/${firstTicket._id}`;
   const qrCode = await QRCode.toDataURL(url, {
     width: 600,
     margin: 2,
@@ -615,16 +666,16 @@ export const fetchEventsId = catchAsync(async (req, res, next) => {
     eventId,
     isActive: { $ne: false },
   });
-  if (!ticketInfo) {
-    return res.status(404).json({ message: "Ticket not found for this event" });
-  }
 
+  // A shared link may name a ticket type that was removed since. The event is
+  // still there, so it opens with the types on sale now.
   const allTickets = await TicketModel.find({
     eventId,
     isActive: { $ne: false },
   }).lean();
 
-  const payloadToCache = { event, ticket: ticketInfo, tickets: allTickets };
+  const ticket = ticketInfo ?? allTickets[0] ?? null;
+  const payloadToCache = { event, ticket, tickets: allTickets };
   await safeRedis(() =>
     redisClient.setex(cacheKey, 3600, JSON.stringify(payloadToCache)),
   );
@@ -632,7 +683,7 @@ export const fetchEventsId = catchAsync(async (req, res, next) => {
   res.status(200).json({
     success: true,
     event,
-    ticket: ticketInfo,
+    ticket,
     tickets: allTickets,
   });
 });
@@ -671,14 +722,6 @@ export const getEventById = catchAsync(async (req, res, next) => {
 });
 //update event
 
-// Removes the temporary files multer saved for a request we are refusing.
-const discardUploads = (files = []) =>
-  files.forEach((file) =>
-    fs.unlink(file.path, (error) => {
-      if (error) console.error("Failed to delete temp file:", file.path, error);
-    }),
-  );
-
 export const updateEvent = catchAsync(async (req, res, next) => {
   const { eventId } = req.params;
 
@@ -695,6 +738,13 @@ export const updateEvent = catchAsync(async (req, res, next) => {
   if (!mayEdit) {
     discardUploads(req.files);
     return res.status(404).json({ success: false, message: "Event not found" });
+  }
+
+  // Cancelling tells buyers their tickets are dead, so it is not undone by the
+  // organizer. The super admin can restore an event cancelled by mistake.
+  if (ownedEvent.status === "cancelled" && req.user.role !== "super_admin") {
+    discardUploads(req.files);
+    return res.status(409).json({ success: false, message: "This event was cancelled. Contact Paysso to restore it." });
   }
 
   let {
@@ -732,6 +782,10 @@ export const updateEvent = catchAsync(async (req, res, next) => {
     registrationForm,
   } = req.body;
 
+  if (type !== undefined && typeof type !== "string") {
+    discardUploads(req.files);
+    return res.status(400).json({ success: false, code: "INVALID_TYPE", message: "Choose an event type first" });
+  }
   const normalizedType = type?.toLowerCase();
 
   // Parse JSON fields
@@ -759,6 +813,42 @@ export const updateEvent = catchAsync(async (req, res, next) => {
   if (saveProblem) {
     discardUploads(req.files);
     return res.status(400).json({ success: false, message: saveProblem });
+  }
+
+  if (req.user.telegram || req.user.app) {
+    const refused = await telegramSaveProblem({
+      userId: req.user.id,
+      eventId,
+      status,
+      finalStatus,
+      publishing,
+      priceRanges,
+      ...(req.user.app && { where: "the app" }),
+    });
+    if (refused) {
+      discardUploads(req.files);
+      return res.status(400).json({ success: false, message: refused });
+    }
+  }
+
+  // Until Paysso approves them, an organizer made in Telegram cannot put paid
+  // tickets on sale. Publishing saves a draft; an event already on sale is left
+  // as it is.
+  let heldForApproval = false;
+  const unapproved = await unapprovedOwner(req, ownedEvent.adminId);
+  if (unapproved && isOnSaleStatus(finalStatus)) {
+    const stored = await TicketModel.find({ eventId }).lean();
+    const after = Array.isArray(priceRanges) ? tiersFrom(priceRanges) : stored;
+    const wasOnSale = isOnSaleStatus(ownedEvent.status);
+    if (wasOnSale ? newlyPaid(after, stored) : hasPaid(after)) {
+      await requestApproval(unapproved._id, eventId);
+      if (wasOnSale) {
+        discardUploads(req.files);
+        return res.status(409).json({ success: false, code: APPROVAL_NEEDED, message: APPROVAL_REQUIRED_MESSAGE });
+      }
+      status = "draft";
+      heldForApproval = true;
+    }
   }
 
   // Handle images
@@ -907,6 +997,12 @@ export const updateEvent = catchAsync(async (req, res, next) => {
   await clearEventsCache();
   await clearSingleEventCache(eventId);
 
+  if (updatedEvent.status === "cancelled" && ownedEvent.status !== "cancelled") {
+    await cancelEventSales(updatedEvent);
+  } else if (updatedEvent.status !== "cancelled" && postponementChanged(existingEvent.dates, updatedEvent.dates)) {
+    await eventPostponed(updatedEvent);
+  }
+
   try {
     const userId = req.user?.id;
     if (userId) {
@@ -932,6 +1028,7 @@ export const updateEvent = catchAsync(async (req, res, next) => {
     success: true,
     event: updatedEvent,
     message: "Event updated successfully",
+    ...(heldForApproval && { code: APPROVAL_NEEDED }),
   });
 });
 
@@ -978,6 +1075,7 @@ export const getOrganizerStats = catchAsync(async (req, res, next) => {
     success: true,
     organizer: {
       adminId: event.adminId,
+      profileId: profile._id,
       organizationName: profile.organizationName,
       avatarUrl: profile.avatarUrl || profile.companyLogo || null,
       businessType: profile.businessType || "Event Organizer",

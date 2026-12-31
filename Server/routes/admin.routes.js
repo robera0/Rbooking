@@ -38,6 +38,9 @@ import {
 import { getFormResponses } from "../controllers/ticket.controller.js";
 import { authenticateTokenMiddleware } from "../middlewares/authenticateToken.js";
 import { requireRole } from "../middlewares/requireRole.js";
+import { discardLeftoverUploads } from "../middlewares/discardLeftoverUploads.js";
+import { eventSaveLimiter } from "../middlewares/eventSaveLimiter.js";
+
 const adminOnly = requireRole("admin");
 // The admin area is also opened by club owners (they see no events, so they
 // get empty lists). Keep that working while still refusing everyone else.
@@ -94,7 +97,9 @@ adminRouter.post(
   "/addEvents",
   authenticateTokenMiddleware,
   adminOnly,
+  eventSaveLimiter,
   upload.array("pictures", 10),
+  discardLeftoverUploads,
   addEvent,
 );
 adminRouter.post(

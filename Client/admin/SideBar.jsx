@@ -48,6 +48,8 @@ const SideBar = ({ action, onClose }) => {
           )}
         </div>
         <div className="space-y-6 px-4 flex-1 pt-3">
+          {!isClubOwner && (
+            <>
           {/*Dashboard */}
           <SideMenu
             path="/admin/home"
@@ -55,6 +57,8 @@ const SideBar = ({ action, onClose }) => {
             icon={<LayoutDashboard size={20} />}
             onNavigate={onClose}
           />
+            </>
+          )}
           {!isClubOwner && (
             <>
               {/*Event Mang */}
@@ -95,19 +99,23 @@ const SideBar = ({ action, onClose }) => {
             </>
           )}
 
+          {isClubOwner && (
+            <>
           <SideMenu
             path="/admin/club/floor"
-            name="Club Floor Plan"
+            name="Tables & settings"
             icon={<Sofa size={20} />}
             onNavigate={onClose}
           />
 
           <SideMenu
             path="/admin/club/reservations"
-            name="RSVP Table"
+            name="Reservations"
             icon={<ClipboardList size={20} />}
             onNavigate={onClose}
           />
+            </>
+          )}
           {/* 
         
           <SideMenu
@@ -129,6 +137,8 @@ const SideBar = ({ action, onClose }) => {
           
           */}
 
+          {!isClubOwner && (
+            <>
           <div className="pt-6 pb-2 pl-4">
             <h1 className="text-gray-500 text-[10px] font-black uppercase tracking-[0.2em]">
               Account Settings
@@ -148,6 +158,8 @@ const SideBar = ({ action, onClose }) => {
             icon={<CreditCard size={20} />}
             onNavigate={onClose}
           />
+            </>
+          )}
           {!isClubOwner && (
             <>
               {/*Setting */}
